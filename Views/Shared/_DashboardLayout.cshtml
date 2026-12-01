@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/SmartStock.styles.css" asp-append-version="true" />
 </head>
-<body class="dash-body">
+<body class="dash-body" data-stock-hub-url="@Url.Content("~/hubs/stock")">
     <div class="d-flex">
         <!-- Sidebar -->
         <aside class="dash-sidebar d-none d-lg-flex flex-column">
@@ -80,20 +80,30 @@
 
         <!-- Main column -->
         <div class="flex-grow-1 dash-main">
-            <header class="dash-topbar d-lg-none border-bottom">
-                <div class="d-flex align-items-center justify-content-between px-3 py-2">
-                    <a class="d-flex align-items-center gap-2 text-decoration-none" asp-controller="Home" asp-action="Index">
+            <header class="dash-topbar border-bottom">
+                <div class="d-flex align-items-center justify-content-between gap-3 px-3 py-2">
+                    <a class="d-flex align-items-center gap-2 text-decoration-none d-lg-none"
+                       asp-controller="Home" asp-action="Index">
                         <span class="brand-mark" aria-hidden="true">S</span>
                         <span class="brand-word">Smart<span>Stock</span></span>
                     </a>
-                    <div class="d-flex align-items-center gap-3">
+
+                    <div class="d-none d-lg-flex align-items-center gap-2">
                         <span class="side-user-role">@roleLabel</span>
-                        <form asp-controller="Account" asp-action="Logout" method="post">
+                        <span class="topbar-sep" aria-hidden="true"></span>
+                        <span class="topbar-context">@(isAdmin ? "Shop overview" : "Counter")</span>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        @await Component.InvokeAsync("StockAlertBell")
+                        <span class="side-user-role d-none d-lg-inline">@displayName</span>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-lg-none">
                             <button type="submit" class="side-logout">Log out</button>
                         </form>
                     </div>
                 </div>
-                <nav class="d-flex gap-1 px-2 pb-2 overflow-auto">
+
+                <nav class="d-flex gap-1 px-2 pb-2 overflow-auto d-lg-none">
                     @if (isAdmin)
                     {
                         <a class="side-chip active" asp-controller="Admin" asp-action="Index">Overview</a>
@@ -105,6 +115,7 @@
                     {
                         <a class="side-chip active" asp-controller="Cashier" asp-action="Index">Overview</a>
                         <a class="side-chip" href="#product-lookup">Product lookup</a>
+                        <a class="side-chip" href="#cartPanel">Cart</a>
                         <a class="side-chip" href="#recent-sales">Recent sales</a>
                     }
                 </nav>
@@ -118,7 +129,9 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/signalr/signalr.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/stock-notifications.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

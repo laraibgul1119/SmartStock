@@ -1,0 +1,97 @@
+@model SmartStock.ViewModels.CartSummaryViewModel
+
+<div class="panel cart-panel" id="cartPanel">
+    <div class="panel-head">
+        <h2 class="panel-title">Quick sale</h2>
+        <span class="panel-note">
+            @if (Model.UnitCount > 0)
+            {
+                @($"{Model.UnitCount} item(s) · session cart")
+            }
+            else
+            {
+                @("session cart")
+            }
+        </span>
+    </div>
+
+    @if (!Model.Items.Any())
+    {
+        <div class="panel-body cart-empty">
+            <p class="mb-1">Your cart is empty.</p>
+            <p class="mb-0">Use <strong>Add</strong> in the product lookup. The cart is kept in your session until you complete the sale or sign out.</p>
+        </div>
+    }
+    else
+    {
+        <div class="cart-items">
+            @foreach (var item in Model.Items)
+            {
+                <div class="cart-item @(item.IsUnavailable ? "is-unavailable" : "")">
+                    <div class="cart-item-main">
+                        <span class="cell-strong">@item.Name</span>
+                        <span class="cell-sub">@item.Sku · @item.AvailableStock in stock</span>
+                    </div>
+
+                    <div class="cart-item-controls">
+                        <form asp-controller="Cashier" asp-action="UpdateCart" method="post" data-cart-form>
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <input type="hidden" name="quantity" value="@(item.Quantity - 1)" />
+                            <button type="submit" class="cart-qty-btn" aria-label="Decrease quantity">−</button>
+                        </form>
+
+                        <span class="cart-qty num">@item.Quantity</span>
+
+                        <form asp-controller="Cashier" asp-action="UpdateCart" method="post" data-cart-form>
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <input type="hidden" name="quantity" value="@(item.Quantity + 1)" />
+                            <button type="submit" class="cart-qty-btn"
+                                    aria-label="Increase quantity"
+                                    disabled="@(item.Quantity >= item.AvailableStock)">+</button>
+                        </form>
+                    </div>
+
+                    <div class="cart-item-side">
+                        <span class="cart-line-total num">@item.LineTotal.ToString("N2")</span>
+                        <form asp-controller="Cashier" asp-action="RemoveFromCart" method="post" data-cart-form>
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <button type="submit" class="cart-remove">Remove</button>
+                        </form>
+                    </div>
+                </div>
+
+                @if (item.IsUnavailable)
+                {
+                    <p class="cart-warning">Only @item.AvailableStock left — reduce the quantity before checkout.</p>
+                }
+            }
+        </div>
+
+        <div class="cart-foot">
+            <div class="cart-subtotal">
+                <span>Subtotal</span>
+                <span class="num">@Model.Subtotal.ToString("N2")</span>
+            </div>
+
+            <form asp-controller="Cashier" asp-action="Checkout" method="post" class="cart-checkout">
+                <div class="mb-2">
+                    <label class="form-label cart-label" for="cartCustomer">Customer (optional)</label>
+                    <input id="cartCustomer" name="customerName" class="form-control form-control-sm"
+                           maxlength="100" placeholder="Walk-in" autocomplete="off" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label cart-label" for="cartPayment">Payment</label>
+                    <select id="cartPayment" name="paymentMethod" class="form-select form-select-sm">
+                        <option value="Cash">Cash</option>
+                        <option value="Card">Card</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-ink w-100 py-2">Complete sale</button>
+            </form>
+
+            <form asp-controller="Cashier" asp-action="ClearCart" method="post" data-cart-form class="mt-2">
+                <button type="submit" class="cart-clear">Clear cart</button>
+            </form>
+        </div>
+    }
+</div>

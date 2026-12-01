@@ -51,56 +51,85 @@
     </div>
 </div>
 
-<!-- Product lookup -->
-<div class="panel mb-4" id="product-lookup">
-    <div class="panel-head">
-        <h2 class="panel-title">Product lookup</h2>
-        <input type="search" id="productSearch" class="form-control panel-search"
-               placeholder="Search by name, SKU or category…" aria-label="Search products" />
+@if (TempData["CartError"] is string cartError)
+{
+    <div class="alert alert-danger d-flex align-items-center gap-2 py-2" role="alert">
+        <span aria-hidden="true">!</span>
+        <span>@cartError</span>
     </div>
-    <div class="table-scroll table-scroll-tall">
-        <table class="ledger-table" id="productTable">
-            <thead>
-                <tr>
-                    <th>Product</th>
-                    <th>Category</th>
-                    <th class="text-end">Price</th>
-                    <th class="text-end">In stock</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var product in Model.Products)
-                {
-                    <tr data-search="@((product.Name + " " + product.Sku + " " + product.CategoryName).ToLowerInvariant())">
-                        <td>
-                            <span class="cell-strong">@product.Name</span>
-                            <span class="cell-sub">@product.Sku</span>
-                        </td>
-                        <td>@product.CategoryName</td>
-                        <td class="text-end num">@product.SellingPrice.ToString("N2")</td>
-                        <td class="text-end num">@product.StockQuantity</td>
-                        <td>
-                            @if (product.IsOutOfStock)
-                            {
-                                <span class="badge-stamp badge-out">Out</span>
-                            }
-                            else if (product.IsLowStock)
-                            {
-                                <span class="badge-stamp badge-low">Low</span>
-                            }
-                            else
-                            {
-                                <span class="badge-stamp badge-ok">In stock</span>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+}
+
+<div class="row g-3 mb-4 align-items-start">
+    <!-- Product lookup -->
+    <div class="col-lg-7 col-xl-8">
+        <div class="panel" id="product-lookup">
+            <div class="panel-head">
+                <h2 class="panel-title">Product lookup</h2>
+                <input type="search" id="productSearch" class="form-control panel-search"
+                       placeholder="Search by name, SKU or category…" aria-label="Search products" />
+            </div>
+            <div class="table-scroll table-scroll-tall">
+                <table class="ledger-table" id="productTable">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th class="text-end">Price</th>
+                            <th class="text-end">In stock</th>
+                            <th>Status</th>
+                            <th class="text-end">Sale</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var product in Model.Products)
+                        {
+                            <tr data-search="@((product.Name + " " + product.Sku + " " + product.CategoryName).ToLowerInvariant())">
+                                <td>
+                                    <span class="cell-strong">@product.Name</span>
+                                    <span class="cell-sub">@product.Sku</span>
+                                </td>
+                                <td>@product.CategoryName</td>
+                                <td class="text-end num">@product.SellingPrice.ToString("N2")</td>
+                                <td class="text-end num">@product.StockQuantity</td>
+                                <td>
+                                    @if (product.IsOutOfStock)
+                                    {
+                                        <span class="badge-stamp badge-out">Out</span>
+                                    }
+                                    else if (product.IsLowStock)
+                                    {
+                                        <span class="badge-stamp badge-low">Low</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-stamp badge-ok">In stock</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-ink cart-add"
+                                            data-add-to-cart="@product.Id"
+                                            data-add-url="@Url.Action("AddToCart", "Cashier")"
+                                            disabled="@product.IsOutOfStock">
+                                        Add
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="panel-body empty-state d-none" id="productEmpty">
+                <p class="mb-0">No product matches that search. Try part of the name or the SKU.</p>
+            </div>
+        </div>
     </div>
-    <div class="panel-body empty-state d-none" id="productEmpty">
-        <p class="mb-0">No product matches that search. Try part of the name or the SKU.</p>
+
+    <!-- Session-backed quick sale -->
+    <div class="col-lg-5 col-xl-4">
+        <div class="cart-sticky" data-cart-panel>
+            @await Component.InvokeAsync("CartSummary")
+        </div>
     </div>
 </div>
 
@@ -148,7 +177,10 @@
     }
 </div>
 
+<div class="d-none" data-antiforgery>@Html.AntiForgeryToken()</div>
+
 @section Scripts {
+    <script src="~/js/cart.js" asp-append-version="true"></script>
     <script>
         (function () {
             const input = document.getElementById("productSearch");

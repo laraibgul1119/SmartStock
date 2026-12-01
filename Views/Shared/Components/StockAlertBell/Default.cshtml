@@ -1,0 +1,57 @@
+@model SmartStock.ViewModels.StockAlertSummaryViewModel
+
+<div class="stock-bell dropdown" data-stock-bell>
+    <button class="stock-bell-btn @(Model.TotalAlerts > 0 ? "has-alerts" : "")"
+            type="button"
+            data-bs-toggle="dropdown"
+            data-bs-auto-close="outside"
+            aria-expanded="false"
+            aria-label="Stock alerts (@Model.TotalAlerts)">
+        <svg class="stock-bell-icon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"
+             fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+            <path d="M10.3 21a2 2 0 0 0 3.4 0" />
+        </svg>
+        <span class="stock-bell-count @(Model.TotalAlerts == 0 ? "is-zero" : "")"
+              data-stock-alert-count>@Model.TotalAlerts</span>
+    </button>
+
+    <div class="dropdown-menu dropdown-menu-end stock-bell-menu">
+        <div class="stock-bell-head">
+            <span class="stock-bell-title">Stock alerts</span>
+            <span class="stock-bell-live"><span class="live-dot" aria-hidden="true"></span> live</span>
+        </div>
+
+        <div class="stock-bell-list" data-stock-alert-items>
+            @if (!Model.Items.Any())
+            {
+                <p class="stock-bell-empty">Every product is above its reorder level.</p>
+            }
+            else
+            {
+                foreach (var item in Model.Items)
+                {
+                    <div class="stock-bell-item">
+                        <span class="stock-bell-item-main">
+                            <span class="cell-strong">@item.Name</span>
+                            <span class="cell-sub">@item.Sku · @item.StockQuantity left</span>
+                        </span>
+                        @if (item.IsOutOfStock)
+                        {
+                            <span class="badge-stamp badge-out">Out</span>
+                        }
+                        else
+                        {
+                            <span class="badge-stamp badge-low">Low</span>
+                        }
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="stock-bell-foot">
+            <span data-stock-alert-summary>@Model.LowStockCount low · @Model.OutOfStockCount out</span>
+            <a asp-controller="Account" asp-action="DashboardRedirect">Open dashboard</a>
+        </div>
+    </div>
+</div>

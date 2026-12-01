@@ -1,46 +1,36 @@
-﻿using Dapper;
-using Microsoft.Data.SqlClient;
+﻿using Microsoft.EntityFrameworkCore;
 using SmartStock.Models;
 
 namespace SmartStock.Models.Repositories;
 
+/// <summary>
+/// Product-specific queries built on top of the generic repository.
+/// </summary>
 public sealed class ProductRepository : IProductRepository
 {
-    private readonly IConfiguration _configuration;
+    private readonly IRepository<Product> _products;
 
-    public ProductRepository(IConfiguration configuration)
+    public ProductRepository(IRepository<Product> products)
     {
-        _configuration = configuration;
+        _products = products;
     }
 
     public async Task<IReadOnlyList<LowStockProductDto>> GetLowStockAsync(
         CancellationToken cancellationToken = default)
     {
-        var connectionString = _configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException(
-                "Connection string 'DefaultConnection' not found.");
-
-        const string sql = """
-            SELECT
-                Id,
-                Name,
-                Sku,
-                StockQuantity,
-                ReorderLevel
-            FROM Products
-            WHERE StockQuantity <= ReorderLevel
-            ORDER BY StockQuantity ASC, Name ASC;
-            """;
-
-        await using var connection = new SqlConnection(connectionString);
-        await connection.OpenAsync(cancellationToken);
-
-        var command = new CommandDefinition(
-            sql,
-            cancellationToken: cancellationToken);
-
-        var products = await connection.QueryAsync<LowStockProductDto>(command);
-
-        return products.AsList();
+        return await _products.Query()
+            .AsNoTracking()
+            .Where(p => p.StockQuantity <= p.ReorderLevel)
+            .OrderBy(p => p.StockQuantity)
+            .ThenBy(p => p.Name)
+            .Select(p => new LowStockProductDto
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Sku = p.Sku,
+                StockQuantity = p.StockQuantity,
+                ReorderLevel = p.ReorderLevel
+            })
+            .ToListAsync(cancellationToken);
     }
 }

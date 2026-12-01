@@ -1,0 +1,73 @@
+@model SmartStock.Models.Sale
+@{
+    ViewData["Title"] = $"Receipt {Model.InvoiceNumber}";
+    Layout = "_DashboardLayout";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4 no-print">
+    <div>
+        <p class="eyebrow mb-1">Sale complete</p>
+        <h1 class="page-title">Receipt</h1>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-ink" asp-controller="Cashier" asp-action="Index">Back to counter</a>
+        <button type="button" class="btn btn-ink" id="printReceipt">Print receipt</button>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-9 col-lg-7">
+        <div class="receipt" id="receipt">
+            <div class="receipt-head">
+                <span class="brand-mark" aria-hidden="true">S</span>
+                <h2>SmartStock</h2>
+                <p>Inventory &amp; sales for small shops</p>
+            </div>
+
+            <div class="receipt-meta">
+                <div><span>Invoice</span><strong class="num">@Model.InvoiceNumber</strong></div>
+                <div><span>Date</span><strong>@Model.SoldAt.ToString("dd MMM yyyy, HH:mm")</strong></div>
+                <div><span>Cashier</span><strong>@(Model.CashierName ?? "—")</strong></div>
+                <div><span>Customer</span><strong>@(Model.CustomerName ?? "Walk-in")</strong></div>
+                <div><span>Payment</span><strong>@Model.PaymentMethod</strong></div>
+            </div>
+
+            <table class="receipt-table">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Price</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td>@item.ProductName</td>
+                            <td class="text-end num">@item.Quantity</td>
+                            <td class="text-end num">@item.UnitPrice.ToString("N2")</td>
+                            <td class="text-end num">@item.LineTotal.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="receipt-total">
+                <span>Total</span>
+                <span class="num">@Model.TotalAmount.ToString("N2")</span>
+            </div>
+
+            <p class="receipt-foot">Thank you for shopping with us.</p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById("printReceipt")?.addEventListener("click", function () {
+            window.print();
+        });
+    </script>
+}
