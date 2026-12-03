@@ -73,20 +73,74 @@
                 <span class="num">@Model.Subtotal.ToString("N2")</span>
             </div>
 
-            <form asp-controller="Cashier" asp-action="Checkout" method="post" class="cart-checkout">
-                <div class="mb-2">
-                    <label class="form-label cart-label" for="cartCustomer">Customer (optional)</label>
-                    <input id="cartCustomer" name="customerName" class="form-control form-control-sm"
-                           maxlength="100" placeholder="Walk-in" autocomplete="off" />
+            <form asp-controller="Cashier" asp-action="Checkout" method="post" class="cart-checkout"
+                  data-checkout-form data-cart-subtotal="@Model.Subtotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">
+                <div class="row g-2 mb-2">
+                    <div class="col-7">
+                        <label class="form-label cart-label" for="cartCustomer">Customer (optional)</label>
+                        <input id="cartCustomer" name="customerName" class="form-control form-control-sm"
+                               maxlength="100" placeholder="Walk-in" autocomplete="off" />
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label cart-label" for="cartPhone">Phone</label>
+                        <input id="cartPhone" name="customerPhone" class="form-control form-control-sm"
+                               maxlength="30" placeholder="Optional" autocomplete="off" />
+                    </div>
                 </div>
-                <div class="mb-2">
-                    <label class="form-label cart-label" for="cartPayment">Payment</label>
-                    <select id="cartPayment" name="paymentMethod" class="form-select form-select-sm">
-                        <option value="Cash">Cash</option>
-                        <option value="Card">Card</option>
-                    </select>
+
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label cart-label" for="cartDiscount">Discount</label>
+                        <input id="cartDiscount" name="discount" type="number" step="0.01" min="0"
+                               max="@Model.Subtotal.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                               value="0" class="form-control form-control-sm num"
+                               data-checkout-discount />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label cart-label" for="cartTax">Tax %</label>
+                        <input id="cartTax" name="taxPercent" type="number" step="0.01" min="0" max="100"
+                               value="0" class="form-control form-control-sm num"
+                               data-checkout-tax />
+                    </div>
                 </div>
-                <button type="submit" class="btn btn-ink w-100 py-2">Complete sale</button>
+
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label cart-label" for="cartPayment">Payment</label>
+                        <select id="cartPayment" name="paymentMethod" class="form-select form-select-sm"
+                                data-checkout-payment>
+                            <option value="Cash">Cash</option>
+                            <option value="Card">Card</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label cart-label" for="cartTendered">Amount received</label>
+                        <input id="cartTendered" name="amountTendered" type="number" step="0.01" min="0"
+                               class="form-control form-control-sm num" placeholder="Exact"
+                               data-checkout-tendered />
+                    </div>
+                </div>
+
+                <div class="checkout-totals" aria-live="polite">
+                    <div class="checkout-line">
+                        <span>Discount</span>
+                        <span class="num" data-checkout-discount-value>0.00</span>
+                    </div>
+                    <div class="checkout-line">
+                        <span>Tax</span>
+                        <span class="num" data-checkout-tax-value>0.00</span>
+                    </div>
+                    <div class="checkout-line checkout-line-total">
+                        <span>Total due</span>
+                        <span class="num" data-checkout-total>@Model.Subtotal.ToString("N2")</span>
+                    </div>
+                    <div class="checkout-line checkout-line-change">
+                        <span>Change</span>
+                        <span class="num" data-checkout-change>0.00</span>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-ink w-100 py-2 mt-2">Complete sale &amp; invoice</button>
             </form>
 
             <form asp-controller="Cashier" asp-action="ClearCart" method="post" data-cart-form class="mt-2">

@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SmartStock.Data;
 using SmartStock.Models;
+using SmartStock.Services.Caching;
 using SmartStock.ViewModels;
 
 namespace SmartStock.Controllers
@@ -12,14 +14,32 @@ namespace SmartStock.Controllers
     public class AdminController : Controller
     {
         private readonly ApplicationDbContext _db;
+        private readonly ICacheService _cache;
+        private readonly CacheSettings _cacheSettings;
 
-        public AdminController(ApplicationDbContext db)
+        public AdminController(
+            ApplicationDbContext db,
+            ICacheService cache,
+            IOptions<CacheSettings> cacheSettings)
         {
             _db = db;
+            _cache = cache;
+            _cacheSettings = cacheSettings.Value;
         }
 
         [HttpGet]
         public async Task<IActionResult> Index()
+        {
+            var vm = await _cache.GetOrCreateAsync(
+                CacheKeys.AdminDashboard,
+                BuildDashboardAsync,
+                _cacheSettings.DashboardTtl,
+                HttpContext.RequestAborted);
+
+            return View(vm);
+        }
+
+        private async Task<AdminDashboardViewModel> BuildDashboardAsync(CancellationToken cancellationToken)
         {
             var today = DateTime.Today;
             var monthStart = new DateTime(today.Year, today.Month, 1);
@@ -30,16 +50,17 @@ namespace SmartStock.Controllers
 
             var vm = new AdminDashboardViewModel
             {
-                TotalProducts = await productsQuery.CountAsync(),
-                TotalUnitsInStock = await productsQuery.SumAsync(p => p.StockQuantity),
-                StockValue = await productsQuery.SumAsync(p => p.CostPrice * p.StockQuantity),
-                LowStockCount = await productsQuery.CountAsync(p => p.StockQuantity > 0 && p.StockQuantity <= p.ReorderLevel),
-                OutOfStockCount = await productsQuery.CountAsync(p => p.StockQuantity <= 0),
+                TotalProducts = await productsQuery.CountAsync(cancellationToken),
+                TotalUnitsInStock = await productsQuery.SumAsync(p => p.StockQuantity, cancellationToken),
+                StockValue = await productsQuery.SumAsync(p => p.CostPrice * p.StockQuantity, cancellationToken),
+                LowStockCount = await productsQuery.CountAsync(
+                    p => p.StockQuantity > 0 && p.StockQuantity <= p.ReorderLevel, cancellationToken),
+                OutOfStockCount = await productsQuery.CountAsync(p => p.StockQuantity <= 0, cancellationToken),
 
-                SalesToday = await salesQuery.CountAsync(s => s.SoldAt >= today),
-                RevenueToday = await salesQuery.Where(s => s.SoldAt >= today).SumAsync(s => s.TotalAmount),
-                SalesThisMonth = await salesQuery.CountAsync(s => s.SoldAt >= monthStart),
-                RevenueThisMonth = await salesQuery.Where(s => s.SoldAt >= monthStart).SumAsync(s => s.TotalAmount),
+                SalesToday = await salesQuery.CountAsync(s => s.SoldAt >= today, cancellationToken),
+                RevenueToday = await salesQuery.Where(s => s.SoldAt >= today).SumAsync(s => s.TotalAmount, cancellationToken),
+                SalesThisMonth = await salesQuery.CountAsync(s => s.SoldAt >= monthStart, cancellationToken),
+                RevenueThisMonth = await salesQuery.Where(s => s.SoldAt >= monthStart).SumAsync(s => s.TotalAmount, cancellationToken),
 
                 // Chart: one bucket per calendar day for the last 14 days (gaps become zero).
                 RevenueLast14Days = await salesQuery
@@ -47,13 +68,13 @@ namespace SmartStock.Controllers
                     .GroupBy(s => s.SoldAt.Date)
                     .Select(g => new DailyRevenuePoint { Date = g.Key, Revenue = g.Sum(s => s.TotalAmount), Count = g.Count() })
                     .OrderBy(p => p.Date)
-                    .ToListAsync(),
+                    .ToListAsync(cancellationToken),
 
                 StockByCategory = await productsQuery
                     .GroupBy(p => p.Category.Name)
                     .Select(g => new CategoryStockPoint { Name = g.Key, Units = g.Sum(p => p.StockQuantity) })
                     .OrderByDescending(c => c.Units)
-                    .ToListAsync(),
+                    .ToListAsync(cancellationToken),
 
                 StockAlerts = await productsQuery
                     .Where(p => p.StockQuantity <= p.ReorderLevel)
@@ -69,7 +90,7 @@ namespace SmartStock.Controllers
                         IsOutOfStock = p.StockQuantity <= 0
                     })
                     .Take(8)
-                    .ToListAsync(),
+                    .ToListAsync(cancellationToken),
 
                 RecentSales = await salesQuery
                     .OrderByDescending(s => s.SoldAt)
@@ -83,7 +104,7 @@ namespace SmartStock.Controllers
                         PaymentMethod = s.PaymentMethod,
                         CashierName = s.CashierName
                     })
-                    .ToListAsync(),
+                    .ToListAsync(cancellationToken),
 
                 TopProducts = await _db.SaleItems.AsNoTracking()
                     .GroupBy(i => i.ProductName)
@@ -95,10 +116,11 @@ namespace SmartStock.Controllers
                     })
                     .OrderByDescending(p => p.Revenue)
                     .Take(5)
-                    .ToListAsync()
+                    .ToListAsync(cancellationToken)
             };
 
-            // Fill missing days so the chart x-axis is continuous.
+            // Fill missing days so the chart x-axis is continuous. This is done
+            // before caching so callers always receive a complete, immutable list.
             var byDate = vm.RevenueLast14Days.ToDictionary(p => p.Date);
             vm.RevenueLast14Days = Enumerable.Range(0, 14)
                 .Select(i => fortnightAgo.AddDays(i))
@@ -107,7 +129,7 @@ namespace SmartStock.Controllers
                     : new DailyRevenuePoint { Date = d, Revenue = 0, Count = 0 })
                 .ToList();
 
-            return View(vm);
+            return vm;
         }
     }
 }

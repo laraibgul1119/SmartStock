@@ -10,6 +10,10 @@
         <h1 class="page-title">Overview</h1>
     </div>
     <div class="page-date">@DateTime.Now.ToString("dddd, d MMMM yyyy")</div>
+    <div class="page-actions">
+        <a class="btn btn-outline-ink btn-sm" asp-controller="Purchases" asp-action="Create">Record purchase</a>
+        <a class="btn btn-ink btn-sm" asp-controller="Products" asp-action="Create">+ Add product</a>
+    </div>
 </div>
 
 <!-- KPI cards -->

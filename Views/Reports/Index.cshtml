@@ -1,0 +1,321 @@
+@model SmartStock.ViewModels.ReportViewModel
+@{
+    ViewData["Title"] = "Reports";
+    Layout = "_DashboardLayout";
+}
+
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Business performance</p>
+        <h1 class="page-title">Reports</h1>
+        <p class="page-lede">@Model.RangeLabel · sales, profit, purchases and stock in one view.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-ink"
+           asp-action="ExportSalesCsv" asp-route-from="@Model.From.ToString("yyyy-MM-dd")"
+           asp-route-to="@Model.To.ToString("yyyy-MM-dd")">Sales CSV</a>
+        <a class="btn btn-outline-ink"
+           asp-action="ExportPurchasesCsv" asp-route-from="@Model.From.ToString("yyyy-MM-dd")"
+           asp-route-to="@Model.To.ToString("yyyy-MM-dd")">Purchases CSV</a>
+        <a class="btn btn-ink" asp-action="ExportInventoryCsv">Inventory CSV</a>
+    </div>
+</div>
+
+<div class="panel mb-4">
+    <div class="panel-head panel-head-tools">
+        <form method="get" asp-action="Index" class="filter-bar">
+            <label class="filter-label" for="reportFrom">From</label>
+            <input id="reportFrom" type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")"
+                   class="form-control form-control-sm filter-date" />
+            <label class="filter-label" for="reportTo">To</label>
+            <input id="reportTo" type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")"
+                   class="form-control form-control-sm filter-date" />
+            <button type="submit" class="btn btn-sm btn-ink">Apply range</button>
+        </form>
+        <div class="preset-links">
+            <a asp-action="Index" asp-route-from="@DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd")" asp-route-to="@DateTime.Today.ToString("yyyy-MM-dd")">7 days</a>
+            <a asp-action="Index" asp-route-from="@DateTime.Today.AddDays(-29).ToString("yyyy-MM-dd")" asp-route-to="@DateTime.Today.ToString("yyyy-MM-dd")">30 days</a>
+            <a asp-action="Index" asp-route-from="@DateTime.Today.AddDays(-89).ToString("yyyy-MM-dd")" asp-route-to="@DateTime.Today.ToString("yyyy-MM-dd")">90 days</a>
+        </div>
+    </div>
+</div>
+
+<div class="summary-strip mb-4">
+    <div class="summary-item">
+        <span class="summary-label">Revenue</span>
+        <span class="summary-value num">@Model.Revenue.ToString("N0")</span>
+        <span class="summary-sub">@Model.SalesCount invoice(s)</span>
+    </div>
+    <div class="summary-item summary-good">
+        <span class="summary-label">Gross profit</span>
+        <span class="summary-value num">@Model.GrossProfit.ToString("N0")</span>
+        <span class="summary-sub">@(Model.Revenue > 0 ? (Model.GrossProfit / Model.Revenue * 100).ToString("0.#") : "0")% margin</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Units sold</span>
+        <span class="summary-value num">@Model.UnitsSold</span>
+        <span class="summary-sub">avg sale @Model.AverageSale.ToString("N0")</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Purchase spend</span>
+        <span class="summary-value num">@Model.PurchaseSpend.ToString("N0")</span>
+        <span class="summary-sub">@Model.PurchaseCount purchase(s) · @Model.UnitsPurchased unit(s)</span>
+    </div>
+    <div class="summary-item summary-warn">
+        <span class="summary-label">Discounts / tax</span>
+        <span class="summary-value num">@Model.Discounts.ToString("N0") / @Model.Tax.ToString("N0")</span>
+        <span class="summary-sub">cost of goods @Model.CostOfGoods.ToString("N0")</span>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-8">
+        <div class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Revenue &amp; profit</h2>
+                <span class="panel-note">daily</span>
+            </div>
+            <div class="panel-body">
+                <canvas id="reportRevenueChart" height="250" aria-label="Daily revenue and profit" role="img"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Sales by category</h2>
+                <span class="panel-note">revenue</span>
+            </div>
+            <div class="panel-body">
+                @if (Model.CategorySales.Any())
+                {
+                    <canvas id="reportCategoryChart" height="250" aria-label="Revenue by category" role="img"></canvas>
+                }
+                else
+                {
+                    <p class="empty-state mb-0">No sales in this range.</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Top products</h2>
+                <span class="panel-note">by revenue</span>
+            </div>
+            @if (!Model.TopProducts.Any())
+            {
+                <div class="panel-body empty-state"><p class="mb-0">No product sales in this range.</p></div>
+            }
+            else
+            {
+                <div class="table-scroll">
+                    <table class="ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-end">Units</th>
+                                <th class="text-end">Revenue</th>
+                                <th class="text-end">Profit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var product in Model.TopProducts)
+                            {
+                                <tr>
+                                    <td><span class="cell-strong">@product.Name</span></td>
+                                    <td class="text-end num">@product.UnitsSold</td>
+                                    <td class="text-end num">@product.Revenue.ToString("N2")</td>
+                                    <td class="text-end num">@product.Profit.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="panel mb-3">
+            <div class="panel-head">
+                <h2 class="panel-title">Payment mix</h2>
+                <span class="panel-note">invoices</span>
+            </div>
+            @if (!Model.Payments.Any())
+            {
+                <div class="panel-body empty-state"><p class="mb-0">No payments in this range.</p></div>
+            }
+            else
+            {
+                <div class="table-scroll">
+                    <table class="ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Method</th>
+                                <th class="text-end">Invoices</th>
+                                <th class="text-end">Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var payment in Model.Payments)
+                            {
+                                <tr>
+                                    <td><span class="cell-strong">@payment.Method</span></td>
+                                    <td class="text-end num">@payment.SalesCount</td>
+                                    <td class="text-end num">@payment.Revenue.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Low stock now</h2>
+                <span class="panel-note">all time</span>
+            </div>
+            @if (!Model.LowStock.Any())
+            {
+                <div class="panel-body empty-state"><p class="mb-0">Every product is above its reorder level.</p></div>
+            }
+            else
+            {
+                <div class="table-scroll">
+                    <table class="ledger-table">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-end">Stock</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.LowStock)
+                            {
+                                <tr>
+                                    <td>
+                                        <span class="cell-strong">@item.Name</span>
+                                        <span class="cell-sub">@item.Sku</span>
+                                    </td>
+                                    <td class="text-end num">@item.StockQuantity</td>
+                                    <td>
+                                        @if (item.IsOutOfStock)
+                                        {
+                                            <span class="badge-stamp badge-out">Out</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge-stamp badge-low">Low</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/chart.js/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            const daily = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                            Model.Daily.Select(d => new
+                            {
+                                label = d.Date.ToString("dd MMM"),
+                                revenue = d.Revenue,
+                                profit = d.Profit,
+                                count = d.SalesCount
+                            })));
+            const categories = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+                            Model.CategorySales.Select(c => new { name = c.Name, revenue = c.Revenue })));
+
+            const green = "#1f6b4f";
+            const amber = "#c98a1d";
+            const rule = "#e2d9c6";
+
+            Chart.defaults.font.family = "'Inter', 'Segoe UI', system-ui, sans-serif";
+            Chart.defaults.color = "#6b6355";
+
+            new Chart(document.getElementById("reportRevenueChart"), {
+                type: "bar",
+                data: {
+                    labels: daily.map(d => d.label),
+                    datasets: [
+                        {
+                            label: "Revenue",
+                            data: daily.map(d => d.revenue),
+                            backgroundColor: green,
+                            borderRadius: 3,
+                            barPercentage: 0.65
+                        },
+                        {
+                            label: "Profit",
+                            data: daily.map(d => d.profit),
+                            backgroundColor: amber,
+                            borderRadius: 3,
+                            barPercentage: 0.65
+                        }
+                    ]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: "bottom", labels: { boxWidth: 10, padding: 12 } },
+                        tooltip: {
+                            callbacks: {
+                                afterLabel: ctx => " Sales: " + daily[ctx.dataIndex].count
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkipPadding: 8 } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: rule },
+                            ticks: { callback: v => Number(v).toLocaleString() }
+                        }
+                    }
+                }
+            });
+
+            const categoryCanvas = document.getElementById("reportCategoryChart");
+            if (categoryCanvas && categories.length > 0) {
+                new Chart(categoryCanvas, {
+                    type: "doughnut",
+                    data: {
+                        labels: categories.map(c => c.name),
+                        datasets: [{
+                            data: categories.map(c => c.revenue),
+                            backgroundColor: [green, amber, "#8c6239", "#4f7f9e", "#a34f4f", "#7a8f5a", "#9a8fb5"],
+                            borderColor: "#faf6ec",
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        cutout: "58%",
+                        plugins: {
+                            legend: { position: "bottom", labels: { boxWidth: 10, padding: 10, font: { size: 11 } } },
+                            tooltip: {
+                                callbacks: {
+                                    label: ctx => " " + ctx.label + ": " + Number(ctx.parsed).toLocaleString()
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        })();
+    </script>
+}

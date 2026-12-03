@@ -1,0 +1,93 @@
+@model SmartStock.ViewModels.UserListViewModel
+@{
+    ViewData["Title"] = "Users";
+    Layout = "_DashboardLayout";
+}
+
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Access</p>
+        <h1 class="page-title">Users</h1>
+        <p class="page-lede">Give each person their own sign-in and the right role.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-ink" asp-action="Create">+ Add user</a>
+    </div>
+</div>
+
+<div class="summary-strip mb-4">
+    <div class="summary-item">
+        <span class="summary-label">Accounts</span>
+        <span class="summary-value num">@Model.Users.Count</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Shop owners</span>
+        <span class="summary-value num">@Model.AdminCount</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Cashiers</span>
+        <span class="summary-value num">@Model.CashierCount</span>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">
+        <h2 class="panel-title">All accounts</h2>
+        <span class="panel-note">@Model.Users.Count user(s)</span>
+    </div>
+
+    @if (!Model.Users.Any())
+    {
+        <div class="panel-body empty-state">
+            <p class="mb-0">No accounts yet. <a asp-action="Create">Add the first user</a>.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="ledger-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th class="text-end">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model.Users)
+                    {
+                        <tr>
+                            <td><span class="cell-strong">@user.FullName</span></td>
+                            <td>@user.Email</td>
+                            <td>
+                                @if (user.Role == SmartStock.Models.RoleNames.Admin)
+                                {
+                                    <span class="badge-stamp badge-ok">Shop owner</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-stamp badge-low">Cashier</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (user.IsCurrentUser)
+                                {
+                                    <span class="cell-sub">You</span>
+                                }
+                                else
+                                {
+                                    <span class="cell-sub">Active</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<p class="form-hint mt-3 mb-0">
+    Cashiers can record sales and take payment. Shop owners can manage the catalogue, purchases, reports and users.
+</p>

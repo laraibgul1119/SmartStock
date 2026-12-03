@@ -204,11 +204,14 @@ namespace SmartStock.Data
                             ProductId = product.Id,
                             ProductName = product.Name,
                             Quantity = quantity,
-                            UnitPrice = product.SellingPrice
+                            UnitPrice = product.SellingPrice,
+                            UnitCost = product.CostPrice
                         });
                     }
 
-                    sale.TotalAmount = sale.Items.Sum(i => i.LineTotal);
+                    sale.Subtotal = sale.Items.Sum(i => i.LineTotal);
+                    sale.TotalAmount = sale.Subtotal;
+                    sale.AmountTendered = sale.TotalAmount;
                     db.Sales.Add(sale);
                 }
             }

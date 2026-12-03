@@ -1,0 +1,115 @@
+@model SmartStock.ViewModels.PurchaseListViewModel
+@{
+    ViewData["Title"] = "Purchases";
+    Layout = "_DashboardLayout";
+}
+
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Stock in</p>
+        <h1 class="page-title">Purchases</h1>
+        <p class="page-lede">Record stock received from suppliers — quantities go straight into inventory.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-ink" asp-controller="Suppliers" asp-action="Index">Suppliers</a>
+        <a class="btn btn-ink" asp-action="Create">+ Record purchase</a>
+    </div>
+</div>
+
+<div class="summary-strip mb-4">
+    <div class="summary-item">
+        <span class="summary-label">Purchases</span>
+        <span class="summary-value num">@Model.TotalPurchases</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Units received</span>
+        <span class="summary-value num">@Model.TotalUnits</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Purchase spend</span>
+        <span class="summary-value num">@Model.TotalSpend.ToString("N0")</span>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head panel-head-tools">
+        <form method="get" asp-action="Index" class="filter-bar filter-bar-wrap">
+            <input type="search" name="search" value="@Model.Search" class="form-control form-control-sm panel-search"
+                   placeholder="Search PO number, supplier or note…" aria-label="Search purchases" />
+            <select name="supplierId" class="form-select form-select-sm filter-select" aria-label="Filter by supplier">
+                <option value="">All suppliers</option>
+                @foreach (var supplier in Model.Suppliers)
+                {
+                    <option value="@supplier.Value" selected="@(Model.SupplierId?.ToString() == supplier.Value)">@supplier.Text</option>
+                }
+            </select>
+            <input type="date" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" class="form-control form-control-sm filter-date" aria-label="From date" />
+            <input type="date" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" class="form-control form-control-sm filter-date" aria-label="To date" />
+            <button type="submit" class="btn btn-sm btn-outline-ink">Filter</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Search) || Model.SupplierId.HasValue || Model.From.HasValue || Model.To.HasValue)
+            {
+                <a class="btn btn-sm btn-link-ink" asp-action="Index">Clear</a>
+            }
+        </form>
+        <span class="panel-note">@Model.Results.TotalCount record(s)</span>
+    </div>
+
+    @if (!Model.Results.Items.Any())
+    {
+        <div class="panel-body empty-state">
+            <p class="mb-1">No purchases match this view.</p>
+            <p class="mb-0"><a asp-action="Create">Record a purchase</a> to bring stock in.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="ledger-table">
+                <thead>
+                    <tr>
+                        <th>Purchase</th>
+                        <th>Date</th>
+                        <th>Supplier</th>
+                        <th>Recorded by</th>
+                        <th class="text-end">Lines</th>
+                        <th class="text-end">Units</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var purchase in Model.Results.Items)
+                    {
+                        <tr>
+                            <td><span class="cell-strong num">@purchase.PurchaseNumber</span></td>
+                            <td>@purchase.PurchasedAt.ToString("dd MMM yyyy, HH:mm")</td>
+                            <td>@purchase.SupplierName</td>
+                            <td>@(purchase.RecordedByName ?? "—")</td>
+                            <td class="text-end num">@purchase.LineCount</td>
+                            <td class="text-end num">@purchase.UnitCount</td>
+                            <td class="text-end num">@purchase.TotalAmount.ToString("N2")</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-ink" asp-action="Details" asp-route-id="@purchase.Id">View</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.Results.TotalPages > 1)
+        {
+            <div class="pager">
+                <a class="pager-btn @(Model.Results.HasPrevious ? "" : "disabled")"
+                   asp-action="Index" asp-route-page="@(Model.Results.Page - 1)"
+                   asp-route-search="@Model.Search" asp-route-supplierId="@Model.SupplierId"
+                   asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")">Previous</a>
+                <span class="pager-info">Page @Model.Results.Page of @Model.Results.TotalPages</span>
+                <a class="pager-btn @(Model.Results.HasNext ? "" : "disabled")"
+                   asp-action="Index" asp-route-page="@(Model.Results.Page + 1)"
+                   asp-route-search="@Model.Search" asp-route-supplierId="@Model.SupplierId"
+                   asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")">Next</a>
+            </div>
+        }
+    }
+</div>

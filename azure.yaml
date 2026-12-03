@@ -1,0 +1,11 @@
+name: smartstock
+metadata:
+  template: smartstock@0.0.1
+infra:
+  provider: bicep
+  path: infra
+services:
+  web:
+    project: .
+    language: dotnet
+    host: appservice

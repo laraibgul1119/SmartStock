@@ -17,6 +17,9 @@
         <h1 class="page-title">Good @(DateTime.Now.Hour < 12 ? "morning" : DateTime.Now.Hour < 17 ? "afternoon" : "evening"), @firstName</h1>
     </div>
     <div class="page-date">@DateTime.Now.ToString("dddd, d MMMM yyyy")</div>
+    <div class="page-actions">
+        <a class="btn btn-outline-ink btn-sm" asp-controller="Cashier" asp-action="Sales">Sales history</a>
+    </div>
 </div>
 
 <!-- KPI cards -->
@@ -181,6 +184,7 @@
 
 @section Scripts {
     <script src="~/js/cart.js" asp-append-version="true"></script>
+    <script src="~/js/checkout.js" asp-append-version="true"></script>
     <script>
         (function () {
             const input = document.getElementById("productSearch");

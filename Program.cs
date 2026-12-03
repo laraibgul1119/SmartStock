@@ -1,3 +1,4 @@
+using Azure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SmartStock.Data;
@@ -5,13 +6,38 @@ using SmartStock.Hubs;
 using SmartStock.Models;
 using SmartStock.Models.Repositories;
 using SmartStock.Services;
+using SmartStock.Services.Caching;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Azure Key Vault (managed identity in App Service, Azure CLI/VS identity locally).
+// Only enabled when Azure:KeyVaultUri is set, so local development keeps using
+// appsettings.json/user-secrets exactly as before.
+var keyVaultUri = builder.Configuration["Azure:KeyVaultUri"];
+if (!string.IsNullOrWhiteSpace(keyVaultUri))
+{
+    if (!Uri.TryCreate(keyVaultUri, UriKind.Absolute, out var vaultUri))
+    {
+        throw new InvalidOperationException("Azure:KeyVaultUri must be an absolute https URI.");
+    }
+
+    builder.Configuration.AddAzureKeyVault(vaultUri, new DefaultAzureCredential());
+}
+
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(connectionString));
+
+// In-memory cache: dashboard aggregates, stock alerts and dropdown options are
+// read far more often than they change. CacheInvalidationInterceptor flushes
+// every entry after a successful save, so reads stay fast without going stale.
+builder.Services.Configure<CacheSettings>(builder.Configuration.GetSection(CacheSettings.SectionName));
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ICacheService, MemoryCacheService>();
+builder.Services.AddSingleton<CacheInvalidationInterceptor>();
+
+builder.Services.AddDbContext<ApplicationDbContext>((services, options) =>
+    options.UseSqlServer(connectionString)
+        .AddInterceptors(services.GetRequiredService<CacheInvalidationInterceptor>()));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services

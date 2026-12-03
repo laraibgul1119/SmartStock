@@ -22,7 +22,17 @@ namespace SmartStock.Models
         [Column(TypeName = "decimal(18,2)")]
         public decimal UnitPrice { get; set; }
 
+        /// <summary>Purchase cost captured at the time of sale, used for profit reports.</summary>
         [Column(TypeName = "decimal(18,2)")]
+        public decimal UnitCost { get; set; }
+
+        [NotMapped]
         public decimal LineTotal => Quantity * UnitPrice;
+
+        [NotMapped]
+        public decimal LineCost => Quantity * UnitCost;
+
+        [NotMapped]
+        public decimal LineProfit => LineTotal - LineCost;
     }
 }

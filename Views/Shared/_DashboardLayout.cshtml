@@ -12,6 +12,7 @@
     var roleLabel = isAdmin ? "Shop owner" : "Cashier";
     var roleName = isAdmin ? RoleNames.Admin : RoleNames.Cashier;
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -44,27 +45,53 @@
                        asp-controller="Admin" asp-action="Index">
                         <span class="side-icon" aria-hidden="true">▦</span> Overview
                     </a>
-                    <a class="side-link" href="#stock-alerts">
+                    <a class="side-link @(currentController == "Products" ? "active" : "")"
+                       asp-controller="Products" asp-action="Index">
+                        <span class="side-icon" aria-hidden="true">▤</span> Products
+                    </a>
+                    <a class="side-link @(currentController == "Categories" ? "active" : "")"
+                       asp-controller="Categories" asp-action="Index">
+                        <span class="side-icon" aria-hidden="true">▥</span> Categories
+                    </a>
+                    <a class="side-link @(currentController == "Suppliers" ? "active" : "")"
+                       asp-controller="Suppliers" asp-action="Index">
+                        <span class="side-icon" aria-hidden="true">⛬</span> Suppliers
+                    </a>
+                    <a class="side-link @(currentController == "Purchases" ? "active" : "")"
+                       asp-controller="Purchases" asp-action="Index">
+                        <span class="side-icon" aria-hidden="true">↓</span> Purchases
+                    </a>
+                    <a class="side-link @(currentController == "Sales" ? "active" : "")"
+                       asp-controller="Sales" asp-action="Index">
+                        <span class="side-icon" aria-hidden="true">≡</span> Sales &amp; invoices
+                    </a>
+                    <a class="side-link @(currentController == "Reports" ? "active" : "")"
+                       asp-controller="Reports" asp-action="Index">
+                        <span class="side-icon" aria-hidden="true">◔</span> Reports
+                    </a>
+                    <a class="side-link @(currentController == "Users" ? "active" : "")"
+                       asp-controller="Users" asp-action="Index">
+                        <span class="side-icon" aria-hidden="true">☰</span> Users
+                    </a>
+                    <a class="side-link" asp-controller="Admin" asp-action="Index" asp-fragment="stock-alerts">
                         <span class="side-icon" aria-hidden="true">⚠</span> Stock alerts
-                    </a>
-                    <a class="side-link" href="#recent-sales">
-                        <span class="side-icon" aria-hidden="true">≡</span> Recent sales
-                    </a>
-                    <a class="side-link" href="#top-products">
-                        <span class="side-icon" aria-hidden="true">★</span> Top products
                     </a>
                 }
                 else
                 {
-                    <a class="side-link @(currentController == "Cashier" ? "active" : "")"
+                    <a class="side-link @(currentController == "Cashier" && currentAction == "Index" ? "active" : "")"
                        asp-controller="Cashier" asp-action="Index">
                         <span class="side-icon" aria-hidden="true">▦</span> Overview
                     </a>
-                    <a class="side-link" href="#product-lookup">
+                    <a class="side-link @(currentController == "Cashier" && currentAction == "Sales" ? "active" : "")"
+                       asp-controller="Cashier" asp-action="Sales">
+                        <span class="side-icon" aria-hidden="true">≡</span> Sales history
+                    </a>
+                    <a class="side-link" asp-controller="Cashier" asp-action="Index" asp-fragment="product-lookup">
                         <span class="side-icon" aria-hidden="true">⌕</span> Product lookup
                     </a>
-                    <a class="side-link" href="#recent-sales">
-                        <span class="side-icon" aria-hidden="true">≡</span> Recent sales
+                    <a class="side-link" asp-controller="Cashier" asp-action="Index" asp-fragment="recent-sales">
+                        <span class="side-icon" aria-hidden="true">▤</span> Recent sales
                     </a>
                 }
             </nav>
@@ -107,13 +134,18 @@
                     @if (isAdmin)
                     {
                         <a class="side-chip active" asp-controller="Admin" asp-action="Index">Overview</a>
-                        <a class="side-chip" href="#stock-alerts">Stock alerts</a>
-                        <a class="side-chip" href="#recent-sales">Recent sales</a>
-                        <a class="side-chip" href="#top-products">Top products</a>
+                        <a class="side-chip" asp-controller="Products" asp-action="Index">Products</a>
+                        <a class="side-chip" asp-controller="Categories" asp-action="Index">Categories</a>
+                        <a class="side-chip" asp-controller="Suppliers" asp-action="Index">Suppliers</a>
+                        <a class="side-chip" asp-controller="Purchases" asp-action="Index">Purchases</a>
+                        <a class="side-chip" asp-controller="Sales" asp-action="Index">Invoices</a>
+                        <a class="side-chip" asp-controller="Reports" asp-action="Index">Reports</a>
+                        <a class="side-chip" asp-controller="Users" asp-action="Index">Users</a>
                     }
                     else
                     {
                         <a class="side-chip active" asp-controller="Cashier" asp-action="Index">Overview</a>
+                        <a class="side-chip" asp-controller="Cashier" asp-action="Sales">Sales history</a>
                         <a class="side-chip" href="#product-lookup">Product lookup</a>
                         <a class="side-chip" href="#cartPanel">Cart</a>
                         <a class="side-chip" href="#recent-sales">Recent sales</a>
@@ -122,6 +154,7 @@
             </header>
 
             <main class="dash-content">
+                <partial name="_Flash" />
                 @RenderBody()
             </main>
         </div>

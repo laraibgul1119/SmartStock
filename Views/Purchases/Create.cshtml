@@ -1,0 +1,201 @@
+@model SmartStock.ViewModels.PurchaseCreateViewModel
+@{
+    ViewData["Title"] = "Record purchase";
+    Layout = "_DashboardLayout";
+    var r = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Stock in</p>
+        <h1 class="page-title">Record a purchase</h1>
+        <p class="page-lede">Choose the supplier, add each product received, and stock updates automatically.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-ink" asp-action="Index">Back to purchases</a>
+    </div>
+</div>
+
+<form asp-action="Create" method="post" data-purchase-form>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="panel mb-4">
+                <div class="panel-head">
+                    <h2 class="panel-title">Supplier &amp; reference</h2>
+                </div>
+                <div class="panel-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="SupplierId" class="form-label"></label>
+                            <select asp-for="SupplierId" asp-items="Model.Suppliers" class="form-select">
+                                <option value="">Choose a supplier…</option>
+                            </select>
+                            <span asp-validation-for="SupplierId" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="PurchasedAt" class="form-label"></label>
+                            <input asp-for="PurchasedAt" type="datetime-local" class="form-control"
+                                   value="@Model.PurchasedAt.ToString("yyyy-MM-ddTHH:mm")" />
+                            <span asp-validation-for="PurchasedAt" class="text-danger small"></span>
+                        </div>
+                        <div class="col-12">
+                            <label asp-for="Notes" class="form-label"></label>
+                            <input asp-for="Notes" class="form-control" placeholder="Optional — delivery note, invoice reference, etc." />
+                            <span asp-validation-for="Notes" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-head">
+                    <h2 class="panel-title">Products received</h2>
+                    <button type="button" class="btn btn-sm btn-outline-ink" data-add-line>+ Add line</button>
+                </div>
+
+                <div class="table-scroll">
+                    <table class="ledger-table purchase-table">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-end">On hand</th>
+                                <th class="text-end">Qty</th>
+                                <th class="text-end">Unit cost</th>
+                                <th class="text-end">Line total</th>
+                                <th class="text-end"></th>
+                            </tr>
+                        </thead>
+                        <tbody data-purchase-lines>
+                            @for (var i = 0; i < Model.Items.Count; i++)
+                            {
+                                var line = Model.Items[i];
+                                var selected = Model.Products.FirstOrDefault(p => p.Id == line.ProductId);
+                                <tr data-purchase-row>
+                                    <td class="purchase-product-cell">
+                                        <select name="Items[@i].ProductId" class="form-select form-select-sm"
+                                                aria-label="Product" data-product-select>
+                                            <option value="">Choose product…</option>
+                                            @foreach (var product in Model.Products)
+                                            {
+                                                <option value="@product.Id" selected="@(product.Id == line.ProductId)"
+                                                        data-cost="@product.CostPrice.ToString("0.00", r)"
+                                                        data-unit="@product.Unit"
+                                                        data-stock="@product.StockQuantity">
+                                                    @product.Name (@product.Sku)
+                                                </option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td class="text-end num">
+                                        <span data-current-stock>@(selected?.StockQuantity.ToString() ?? "—")</span>
+                                        <span class="cell-sub d-inline ms-1" data-current-unit>@(selected?.Unit ?? "")</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <input name="Items[@i].Quantity" value="@line.Quantity" type="number" min="1"
+                                               class="form-control form-control-sm num text-end purchase-qty"
+                                               aria-label="Quantity" data-qty />
+                                    </td>
+                                    <td class="text-end">
+                                        <input name="Items[@i].UnitCost" value="@line.UnitCost.ToString("0.00", r)" type="number" min="0" step="0.01"
+                                               class="form-control form-control-sm num text-end purchase-cost"
+                                               aria-label="Unit cost" data-cost />
+                                    </td>
+                                    <td class="text-end num purchase-line-total" data-line-total>
+                                        @((line.Quantity * line.UnitCost).ToString("N2"))
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-link-danger" data-remove-line>Remove</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="purchase-foot">
+                    <span class="panel-note">Prices are the latest landed cost and become the product cost price.</span>
+                    <div class="purchase-total">
+                        <span>Purchase total</span>
+                        <span class="num" data-purchase-total>@Model.EstimatedTotal.ToString("N2")</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="panel form-summary mb-4">
+                <div class="panel-head">
+                    <h2 class="panel-title">Before you save</h2>
+                </div>
+                <div class="panel-body">
+                    <ul class="check-list">
+                        <li>Pick the supplier you bought from.</li>
+                        <li>Add every product received; each line can have its own cost.</li>
+                        <li>Stock is increased and cost prices updated when you save.</li>
+                    </ul>
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-ink py-2">Save purchase</button>
+                        <a class="btn btn-outline-ink" asp-action="Index">Cancel</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel form-summary">
+                <div class="panel-head">
+                    <h2 class="panel-title">Quick tip</h2>
+                </div>
+                <div class="panel-body">
+                    <p class="form-hint mb-0">
+                        New product not listed? Add it from
+                        <a asp-controller="Products" asp-action="Create">Products → Add product</a>, then return here.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<template id="purchaseLineTemplate">
+    <tr data-purchase-row>
+        <td class="purchase-product-cell">
+            <select name="Items[__INDEX__].ProductId" class="form-select form-select-sm"
+                    aria-label="Product" data-product-select>
+                <option value="">Choose product…</option>
+                @foreach (var product in Model.Products)
+                {
+                    <option value="@product.Id"
+                            data-cost="@product.CostPrice.ToString("0.00", r)"
+                            data-unit="@product.Unit"
+                            data-stock="@product.StockQuantity">
+                        @product.Name (@product.Sku)
+                    </option>
+                }
+            </select>
+        </td>
+        <td class="text-end num">
+            <span data-current-stock>—</span>
+            <span class="cell-sub d-inline ms-1" data-current-unit></span>
+        </td>
+        <td class="text-end">
+            <input name="Items[__INDEX__].Quantity" value="1" type="number" min="1"
+                   class="form-control form-control-sm num text-end purchase-qty"
+                   aria-label="Quantity" data-qty />
+        </td>
+        <td class="text-end">
+            <input name="Items[__INDEX__].UnitCost" value="0.00" type="number" min="0" step="0.01"
+                   class="form-control form-control-sm num text-end purchase-cost"
+                   aria-label="Unit cost" data-cost />
+        </td>
+        <td class="text-end num purchase-line-total" data-line-total>0.00</td>
+        <td class="text-end">
+            <button type="button" class="btn btn-sm btn-link-danger" data-remove-line>Remove</button>
+        </td>
+    </tr>
+</template>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/purchases.js" asp-append-version="true"></script>
+}

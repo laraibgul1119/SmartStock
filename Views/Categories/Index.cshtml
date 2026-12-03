@@ -1,0 +1,88 @@
+@model SmartStock.ViewModels.CategoryListViewModel
+@{
+    ViewData["Title"] = "Categories";
+    Layout = "_DashboardLayout";
+}
+
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Catalogue</p>
+        <h1 class="page-title">Categories</h1>
+        <p class="page-lede">Group products so stock charts and reports stay meaningful.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-ink" asp-controller="Products" asp-action="Index">Products</a>
+        <a class="btn btn-ink" asp-action="Create">+ Add category</a>
+    </div>
+</div>
+
+<div class="summary-strip mb-4">
+    <div class="summary-item">
+        <span class="summary-label">Categories</span>
+        <span class="summary-value num">@Model.TotalCategories</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Products grouped</span>
+        <span class="summary-value num">@Model.TotalProducts</span>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head">
+        <h2 class="panel-title">All categories</h2>
+        <span class="panel-note">@Model.Results.TotalCount category(s)</span>
+    </div>
+
+    @if (!Model.Results.Items.Any())
+    {
+        <div class="panel-body empty-state">
+            <p class="mb-1">No categories yet.</p>
+            <p class="mb-0"><a asp-action="Create">Add the first category</a> before adding products.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="ledger-table">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th class="text-end">Products</th>
+                        <th class="text-end">Units in stock</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var category in Model.Results.Items)
+                    {
+                        <tr>
+                            <td><span class="cell-strong">@category.Name</span></td>
+                            <td>@(category.Description ?? "—")</td>
+                            <td class="text-end num">@category.ProductCount</td>
+                            <td class="text-end num">@category.UnitsInStock</td>
+                            <td class="text-end">
+                                <div class="row-actions">
+                                    <a class="btn btn-sm btn-outline-ink" asp-action="Edit" asp-route-id="@category.Id">Edit</a>
+                                    <form asp-action="Delete" method="post" data-confirm="Delete category '@category.Name'?">
+                                        <input type="hidden" name="id" value="@category.Id" />
+                                        <button type="submit" class="btn btn-sm btn-link-danger">Delete</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.Results.TotalPages > 1)
+        {
+            <div class="pager">
+                <a class="pager-btn @(Model.Results.HasPrevious ? "" : "disabled")" asp-action="Index" asp-route-page="@(Model.Results.Page - 1)">Previous</a>
+                <span class="pager-info">Page @Model.Results.Page of @Model.Results.TotalPages</span>
+                <a class="pager-btn @(Model.Results.HasNext ? "" : "disabled")" asp-action="Index" asp-route-page="@(Model.Results.Page + 1)">Next</a>
+            </div>
+        }
+    }
+</div>

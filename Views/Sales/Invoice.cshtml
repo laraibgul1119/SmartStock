@@ -1,0 +1,113 @@
+@model SmartStock.Models.Sale
+@{
+    ViewData["Title"] = $"Invoice {Model.InvoiceNumber}";
+    Layout = "_DashboardLayout";
+    var cost = Model.Items.Sum(i => i.LineCost);
+    var profit = Model.Items.Sum(i => i.LineProfit);
+}
+
+<div class="page-head no-print">
+    <div>
+        <p class="eyebrow mb-1">Sales out</p>
+        <h1 class="page-title">Invoice @Model.InvoiceNumber</h1>
+        <p class="page-lede">Issued @Model.SoldAt.ToString("dddd, d MMMM yyyy 'at' HH:mm")</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-ink" asp-action="Index">Back to invoices</a>
+        <button type="button" class="btn btn-ink" id="printInvoice">Print / save PDF</button>
+    </div>
+</div>
+
+<div class="row g-4 justify-content-center">
+    <div class="col-lg-8">
+        <div class="receipt invoice" id="invoice">
+            <div class="receipt-head">
+                <span class="brand-mark" aria-hidden="true">S</span>
+                <h2>SmartStock</h2>
+                <p>Inventory &amp; sales for small shops</p>
+            </div>
+
+            <div class="invoice-title-row">
+                <span class="invoice-kicker">Sales invoice</span>
+                <span class="invoice-number num">@Model.InvoiceNumber</span>
+            </div>
+
+            <div class="receipt-meta invoice-meta">
+                <div><span>Date</span><strong>@Model.SoldAt.ToString("dd MMM yyyy, HH:mm")</strong></div>
+                <div><span>Payment</span><strong>@Model.PaymentMethod</strong></div>
+                <div><span>Customer</span><strong>@(Model.CustomerName ?? "Walk-in")</strong></div>
+                <div><span>Phone</span><strong>@(Model.CustomerPhone ?? "—")</strong></div>
+                <div><span>Cashier</span><strong>@(Model.CashierName ?? "—")</strong></div>
+                <div><span>Items</span><strong class="num">@Model.Items.Sum(i => i.Quantity)</strong></div>
+            </div>
+
+            <table class="receipt-table invoice-table">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Price</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td>@item.ProductName</td>
+                            <td class="text-end num">@item.Quantity</td>
+                            <td class="text-end num">@item.UnitPrice.ToString("N2")</td>
+                            <td class="text-end num">@item.LineTotal.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+
+            <div class="invoice-totals">
+                <div class="invoice-total-line"><span>Subtotal</span><span class="num">@Model.Subtotal.ToString("N2")</span></div>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <div class="invoice-total-line"><span>Discount</span><span class="num">−@Model.DiscountAmount.ToString("N2")</span></div>
+                }
+                @if (Model.TaxAmount > 0)
+                {
+                    <div class="invoice-total-line"><span>Tax</span><span class="num">@Model.TaxAmount.ToString("N2")</span></div>
+                }
+                <div class="invoice-total-line invoice-grand-total"><span>Total</span><span class="num">@Model.TotalAmount.ToString("N2")</span></div>
+                <div class="invoice-total-line"><span>Received</span><span class="num">@Model.AmountTendered.ToString("N2")</span></div>
+                <div class="invoice-total-line"><span>Change</span><span class="num">@Model.ChangeDue.ToString("N2")</span></div>
+            </div>
+
+            <p class="receipt-foot">Thank you for shopping with us.</p>
+        </div>
+    </div>
+
+    <div class="col-lg-4 no-print">
+        <div class="panel form-summary">
+            <div class="panel-head">
+                <h2 class="panel-title">Internal summary</h2>
+                <span class="panel-note">owner only</span>
+            </div>
+            <div class="panel-body">
+                <p class="summary-line"><span>Subtotal</span><strong class="num">@Model.Subtotal.ToString("N2")</strong></p>
+                <p class="summary-line"><span>Discount</span><strong class="num">@Model.DiscountAmount.ToString("N2")</strong></p>
+                <p class="summary-line"><span>Tax</span><strong class="num">@Model.TaxAmount.ToString("N2")</strong></p>
+                <p class="summary-line"><span>Cost of goods</span><strong class="num">@cost.ToString("N2")</strong></p>
+                <p class="summary-line summary-line-good"><span>Gross profit</span><strong class="num">@profit.ToString("N2")</strong></p>
+
+                <div class="d-grid gap-2 mt-4">
+                    <a class="btn btn-outline-ink" asp-controller="Products" asp-action="Index">Open products</a>
+                    <a class="btn btn-ink" asp-controller="Reports" asp-action="Index">Open reports</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById("printInvoice")?.addEventListener("click", function () {
+            window.print();
+        });
+    </script>
+}

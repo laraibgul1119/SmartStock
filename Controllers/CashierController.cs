@@ -2,10 +2,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using SmartStock.Data;
 using SmartStock.Models;
 using SmartStock.Models.Repositories;
 using SmartStock.Services;
+using SmartStock.Services.Caching;
 using SmartStock.ViewModels;
 
 namespace SmartStock.Controllers
@@ -20,6 +22,8 @@ namespace SmartStock.Controllers
         private readonly ICartService _cart;
         private readonly IStockNotificationService _stockNotifications;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ICacheService _cache;
+        private readonly CacheSettings _cacheSettings;
 
         public CashierController(
             ApplicationDbContext db,
@@ -27,7 +31,9 @@ namespace SmartStock.Controllers
             IRepository<Sale> sales,
             ICartService cart,
             IStockNotificationService stockNotifications,
-            UserManager<ApplicationUser> userManager)
+            UserManager<ApplicationUser> userManager,
+            ICacheService cache,
+            IOptions<CacheSettings> cacheSettings)
         {
             _db = db;
             _products = products;
@@ -35,24 +41,38 @@ namespace SmartStock.Controllers
             _cart = cart;
             _stockNotifications = stockNotifications;
             _userManager = userManager;
+            _cache = cache;
+            _cacheSettings = cacheSettings.Value;
         }
 
         [HttpGet]
         public async Task<IActionResult> Index()
         {
+            var vm = await _cache.GetOrCreateAsync(
+                CacheKeys.CashierDashboard,
+                BuildDashboardAsync,
+                _cacheSettings.DashboardTtl,
+                HttpContext.RequestAborted);
+
+            return View(vm);
+        }
+
+        private async Task<CashierDashboardViewModel> BuildDashboardAsync(CancellationToken cancellationToken)
+        {
             var today = DateTime.Today;
 
-            var vm = new CashierDashboardViewModel
+            return new CashierDashboardViewModel
             {
-                SalesToday = await _db.Sales.AsNoTracking().CountAsync(s => s.SoldAt >= today),
+                SalesToday = await _db.Sales.AsNoTracking().CountAsync(
+                    s => s.SoldAt >= today, cancellationToken),
                 RevenueToday = await _db.Sales.AsNoTracking()
                     .Where(s => s.SoldAt >= today)
-                    .SumAsync(s => s.TotalAmount),
+                    .SumAsync(s => s.TotalAmount, cancellationToken),
 
                 LowStockCount = await _db.Products.AsNoTracking()
-                    .CountAsync(p => p.StockQuantity > 0 && p.StockQuantity <= p.ReorderLevel),
+                    .CountAsync(p => p.StockQuantity > 0 && p.StockQuantity <= p.ReorderLevel, cancellationToken),
                 OutOfStockCount = await _db.Products.AsNoTracking()
-                    .CountAsync(p => p.StockQuantity <= 0),
+                    .CountAsync(p => p.StockQuantity <= 0, cancellationToken),
 
                 Products = await _db.Products.AsNoTracking()
                     .OrderBy(p => p.Name)
@@ -66,7 +86,7 @@ namespace SmartStock.Controllers
                         StockQuantity = p.StockQuantity,
                         ReorderLevel = p.ReorderLevel
                     })
-                    .ToListAsync(),
+                    .ToListAsync(cancellationToken),
 
                 RecentSales = await _db.Sales.AsNoTracking()
                     .OrderByDescending(s => s.SoldAt)
@@ -80,10 +100,8 @@ namespace SmartStock.Controllers
                         PaymentMethod = s.PaymentMethod,
                         CashierName = s.CashierName
                     })
-                    .ToListAsync()
+                    .ToListAsync(cancellationToken)
             };
-
-            return View(vm);
         }
 
         // ----------------------------------------------------------- session cart
@@ -144,7 +162,13 @@ namespace SmartStock.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Checkout(string? customerName, string paymentMethod = "Cash")
+        public async Task<IActionResult> Checkout(
+            string? customerName,
+            string? customerPhone,
+            string paymentMethod = "Cash",
+            decimal discount = 0,
+            decimal taxPercent = 0,
+            decimal? amountTendered = null)
         {
             var items = _cart.Items;
 
@@ -180,14 +204,38 @@ namespace SmartStock.Controllers
                 }
             }
 
+            var subtotal = items.Sum(i => i.LineTotal);
+            discount = Math.Round(Math.Clamp(discount, 0m, subtotal), 2);
+            taxPercent = Math.Round(Math.Clamp(taxPercent, 0m, 100m), 2);
+
+            var taxable = subtotal - discount;
+            var tax = Math.Round(taxable * taxPercent / 100m, 2);
+            var total = Math.Round(taxable + tax, 2);
+
+            var tendered = paymentMethod == "Card"
+                ? total
+                : (amountTendered.HasValue ? Math.Round(amountTendered.Value, 2) : total);
+
+            if (paymentMethod == "Cash" && tendered < total)
+            {
+                TempData["CartError"] = $"The amount received ({tendered:N2}) is less than the total ({total:N2}).";
+                return RedirectToAction(nameof(Index));
+            }
+
             var cashier = await _userManager.GetUserAsync(User);
 
             var sale = new Sale
             {
                 InvoiceNumber = $"INV-{DateTime.Now:yyyyMMdd-HHmmssfff}",
                 SoldAt = DateTime.Now,
+                Subtotal = subtotal,
+                DiscountAmount = discount,
+                TaxAmount = tax,
+                TotalAmount = total,
+                AmountTendered = tendered,
                 PaymentMethod = paymentMethod,
                 CustomerName = string.IsNullOrWhiteSpace(customerName) ? null : customerName.Trim(),
+                CustomerPhone = string.IsNullOrWhiteSpace(customerPhone) ? null : customerPhone.Trim(),
                 CashierId = cashier?.Id,
                 CashierName = cashier?.FullName
             };
@@ -201,14 +249,13 @@ namespace SmartStock.Controllers
                     ProductId = product.Id,
                     ProductName = product.Name,
                     Quantity = item.Quantity,
-                    UnitPrice = product.SellingPrice
+                    UnitPrice = product.SellingPrice,
+                    UnitCost = product.CostPrice
                 });
 
                 // Stock leaves the shelf at the moment the sale is recorded.
                 product.StockQuantity -= item.Quantity;
             }
-
-            sale.TotalAmount = sale.Items.Sum(i => i.LineTotal);
 
             await _sales.AddAsync(sale);
             await _sales.SaveChangesAsync();
@@ -219,6 +266,100 @@ namespace SmartStock.Controllers
             await _stockNotifications.BroadcastAsync();
 
             return RedirectToAction(nameof(Receipt), new { id = sale.Id });
+        }
+
+        // --------------------------------------------------------- sales history
+
+        [HttpGet]
+        public async Task<IActionResult> Sales(
+            string? search, string? paymentMethod, DateTime? from, DateTime? to, int page = 1)
+        {
+            const int pageSize = 15;
+            page = Math.Max(1, page);
+
+            var query = _db.Sales.AsNoTracking();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim();
+                query = query.Where(s =>
+                    s.InvoiceNumber.Contains(term) ||
+                    (s.CustomerName != null && s.CustomerName.Contains(term)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(paymentMethod))
+            {
+                query = query.Where(s => s.PaymentMethod == paymentMethod);
+            }
+
+            if (from.HasValue)
+            {
+                var start = from.Value.Date;
+                query = query.Where(s => s.SoldAt >= start);
+            }
+
+            if (to.HasValue)
+            {
+                var end = to.Value.Date.AddDays(1);
+                query = query.Where(s => s.SoldAt < end);
+            }
+
+            var total = await query.CountAsync();
+            var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
+            page = Math.Min(page, totalPages);
+
+            var rows = await query
+                .OrderByDescending(s => s.SoldAt)
+                .ThenByDescending(s => s.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(s => new SaleListRow
+                {
+                    Id = s.Id,
+                    InvoiceNumber = s.InvoiceNumber,
+                    SoldAt = s.SoldAt,
+                    CustomerName = s.CustomerName,
+                    CashierName = s.CashierName,
+                    PaymentMethod = s.PaymentMethod,
+                    LineCount = s.Items.Count,
+                    UnitCount = s.Items.Sum(i => (int?)i.Quantity) ?? 0,
+                    Subtotal = s.Subtotal,
+                    DiscountAmount = s.DiscountAmount,
+                    TaxAmount = s.TaxAmount,
+                    TotalAmount = s.TotalAmount,
+                    Profit = s.Items.Sum(i => (decimal?)((i.Quantity * i.UnitPrice) - (i.Quantity * i.UnitCost))) ?? 0m
+                })
+                .ToListAsync();
+
+            var vm = new SalesListViewModel
+            {
+                Search = search,
+                PaymentMethod = paymentMethod,
+                From = from,
+                To = to,
+                PaymentMethods = new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>
+                {
+                    new("Cash", "Cash"),
+                    new("Card", "Card")
+                },
+                Results = new PagedList<SaleListRow>
+                {
+                    Items = rows,
+                    Page = page,
+                    PageSize = pageSize,
+                    TotalCount = total
+                },
+                TotalSales = total,
+                TotalUnits = await query.SelectMany(s => s.Items).SumAsync(i => (int?)i.Quantity) ?? 0,
+                TotalRevenue = await query.Select(s => (decimal?)s.TotalAmount).SumAsync() ?? 0m,
+                TotalDiscount = await query.Select(s => (decimal?)s.DiscountAmount).SumAsync() ?? 0m,
+                TotalTax = await query.Select(s => (decimal?)s.TaxAmount).SumAsync() ?? 0m,
+                TotalProfit = await query
+                    .SelectMany(s => s.Items)
+                    .SumAsync(i => (decimal?)((i.Quantity * i.UnitPrice) - (i.Quantity * i.UnitCost))) ?? 0m
+            };
+
+            return View(vm);
         }
 
         [HttpGet]

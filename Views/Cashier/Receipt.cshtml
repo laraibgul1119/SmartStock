@@ -7,10 +7,12 @@
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4 no-print">
     <div>
         <p class="eyebrow mb-1">Sale complete</p>
-        <h1 class="page-title">Receipt</h1>
+        <h1 class="page-title">Receipt @Model.InvoiceNumber</h1>
+        <p class="page-lede">Printed @Model.SoldAt.ToString("dddd, d MMMM yyyy 'at' HH:mm")</p>
     </div>
-    <div class="d-flex gap-2">
-        <a class="btn btn-outline-ink" asp-controller="Cashier" asp-action="Index">Back to counter</a>
+    <div class="d-flex gap-2 page-actions">
+        <a class="btn btn-outline-ink" asp-action="Sales">Sales history</a>
+        <a class="btn btn-outline-ink" asp-action="Index">Back to counter</a>
         <button type="button" class="btn btn-ink" id="printReceipt">Print receipt</button>
     </div>
 </div>
@@ -29,6 +31,7 @@
                 <div><span>Date</span><strong>@Model.SoldAt.ToString("dd MMM yyyy, HH:mm")</strong></div>
                 <div><span>Cashier</span><strong>@(Model.CashierName ?? "—")</strong></div>
                 <div><span>Customer</span><strong>@(Model.CustomerName ?? "Walk-in")</strong></div>
+                <div><span>Phone</span><strong>@(Model.CustomerPhone ?? "—")</strong></div>
                 <div><span>Payment</span><strong>@Model.PaymentMethod</strong></div>
             </div>
 
@@ -54,9 +57,22 @@
                 </tbody>
             </table>
 
-            <div class="receipt-total">
-                <span>Total</span>
-                <span class="num">@Model.TotalAmount.ToString("N2")</span>
+            <div class="receipt-totals">
+                <div class="receipt-total-line"><span>Subtotal</span><span class="num">@Model.Subtotal.ToString("N2")</span></div>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <div class="receipt-total-line"><span>Discount</span><span class="num">−@Model.DiscountAmount.ToString("N2")</span></div>
+                }
+                @if (Model.TaxAmount > 0)
+                {
+                    <div class="receipt-total-line"><span>Tax</span><span class="num">@Model.TaxAmount.ToString("N2")</span></div>
+                }
+                <div class="receipt-total">
+                    <span>Total</span>
+                    <span class="num">@Model.TotalAmount.ToString("N2")</span>
+                </div>
+                <div class="receipt-total-line"><span>Received</span><span class="num">@Model.AmountTendered.ToString("N2")</span></div>
+                <div class="receipt-total-line"><span>Change</span><span class="num">@Model.ChangeDue.ToString("N2")</span></div>
             </div>
 
             <p class="receipt-foot">Thank you for shopping with us.</p>

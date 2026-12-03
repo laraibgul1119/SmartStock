@@ -49,6 +49,10 @@ publish/
 publishsettings/
 *.publish.xml
 
+## Azure Developer CLI / deployment
+.azure/
+*.publishsettings
+
 ## Secrets — never commit connection strings with credentials
 appsettings.*.local.json
 *.Local.json

@@ -1,0 +1,22 @@
+@{
+    var success = TempData["Success"] as string;
+    var error = TempData["Error"] as string;
+}
+
+@if (!string.IsNullOrWhiteSpace(success))
+{
+    <div class="alert alert-success flash-alert d-flex align-items-start gap-2" role="status">
+        <span class="flash-mark" aria-hidden="true">✓</span>
+        <span class="flex-grow-1">@success</span>
+        <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert" aria-label="Dismiss"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(error))
+{
+    <div class="alert alert-danger flash-alert d-flex align-items-start gap-2" role="alert">
+        <span class="flash-mark" aria-hidden="true">!</span>
+        <span class="flex-grow-1">@error</span>
+        <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert" aria-label="Dismiss"></button>
+    </div>
+}

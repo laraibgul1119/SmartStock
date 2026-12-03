@@ -1,0 +1,118 @@
+@model SmartStock.ViewModels.SalesListViewModel
+@{
+    ViewData["Title"] = "Sales history";
+    Layout = "_DashboardLayout";
+}
+
+<div class="page-head">
+    <div>
+        <p class="eyebrow mb-1">Sales out</p>
+        <h1 class="page-title">Sales history</h1>
+        <p class="page-lede">Look up past invoices and reprint a receipt.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-ink" asp-controller="Cashier" asp-action="Index">Back to counter</a>
+    </div>
+</div>
+
+<div class="summary-strip mb-4">
+    <div class="summary-item">
+        <span class="summary-label">Invoices</span>
+        <span class="summary-value num">@Model.TotalSales</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Units sold</span>
+        <span class="summary-value num">@Model.TotalUnits</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Revenue</span>
+        <span class="summary-value num">@Model.TotalRevenue.ToString("N0")</span>
+    </div>
+    <div class="summary-item">
+        <span class="summary-label">Discounts</span>
+        <span class="summary-value num">@Model.TotalDiscount.ToString("N0")</span>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-head panel-head-tools">
+        <form method="get" asp-action="Sales" class="filter-bar filter-bar-wrap">
+            <input type="search" name="search" value="@Model.Search" class="form-control form-control-sm panel-search"
+                   placeholder="Search invoice or customer…" aria-label="Search sales" />
+            <select name="paymentMethod" class="form-select form-select-sm filter-select" aria-label="Filter by payment">
+                <option value="">All payments</option>
+                @foreach (var method in Model.PaymentMethods)
+                {
+                    <option value="@method.Value" selected="@(Model.PaymentMethod == method.Value)">@method.Text</option>
+                }
+            </select>
+            <input type="date" name="from" value="@Model.From?.ToString("yyyy-MM-dd")" class="form-control form-control-sm filter-date" aria-label="From date" />
+            <input type="date" name="to" value="@Model.To?.ToString("yyyy-MM-dd")" class="form-control form-control-sm filter-date" aria-label="To date" />
+            <button type="submit" class="btn btn-sm btn-outline-ink">Filter</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Search) || !string.IsNullOrWhiteSpace(Model.PaymentMethod) || Model.From.HasValue || Model.To.HasValue)
+            {
+                <a class="btn btn-sm btn-link-ink" asp-action="Sales">Clear</a>
+            }
+        </form>
+        <span class="panel-note">@Model.Results.TotalCount invoice(s)</span>
+    </div>
+
+    @if (!Model.Results.Items.Any())
+    {
+        <div class="panel-body empty-state">
+            <p class="mb-1">No sales match this view.</p>
+            <p class="mb-0">Complete a sale at the counter and it will appear here.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="ledger-table">
+                <thead>
+                    <tr>
+                        <th>Invoice</th>
+                        <th>Date</th>
+                        <th>Customer</th>
+                        <th>Cashier</th>
+                        <th>Payment</th>
+                        <th class="text-end">Units</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-end">Receipt</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var sale in Model.Results.Items)
+                    {
+                        <tr>
+                            <td><span class="cell-strong num">@sale.InvoiceNumber</span></td>
+                            <td>@sale.SoldAt.ToString("dd MMM yyyy, HH:mm")</td>
+                            <td>@(sale.CustomerName ?? "Walk-in")</td>
+                            <td>@(sale.CashierName ?? "—")</td>
+                            <td>@sale.PaymentMethod</td>
+                            <td class="text-end num">@sale.UnitCount</td>
+                            <td class="text-end num">@sale.TotalAmount.ToString("N2")</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-ink" asp-action="Receipt" asp-route-id="@sale.Id">View</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.Results.TotalPages > 1)
+        {
+            <div class="pager">
+                <a class="pager-btn @(Model.Results.HasPrevious ? "" : "disabled")"
+                   asp-action="Sales" asp-route-page="@(Model.Results.Page - 1)"
+                   asp-route-search="@Model.Search" asp-route-paymentMethod="@Model.PaymentMethod"
+                   asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")">Previous</a>
+                <span class="pager-info">Page @Model.Results.Page of @Model.Results.TotalPages</span>
+                <a class="pager-btn @(Model.Results.HasNext ? "" : "disabled")"
+                   asp-action="Sales" asp-route-page="@(Model.Results.Page + 1)"
+                   asp-route-search="@Model.Search" asp-route-paymentMethod="@Model.PaymentMethod"
+                   asp-route-from="@Model.From?.ToString("yyyy-MM-dd")" asp-route-to="@Model.To?.ToString("yyyy-MM-dd")">Next</a>
+            </div>
+        }
+    }
+</div>

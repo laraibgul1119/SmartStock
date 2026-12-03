@@ -1,0 +1,95 @@
+@model SmartStock.Models.Purchase
+@{
+    ViewData["Title"] = $"Purchase {Model.PurchaseNumber}";
+    Layout = "_DashboardLayout";
+}
+
+<div class="page-head no-print">
+    <div>
+        <p class="eyebrow mb-1">Stock in</p>
+        <h1 class="page-title">Purchase @Model.PurchaseNumber</h1>
+        <p class="page-lede">Recorded @Model.PurchasedAt.ToString("dddd, d MMMM yyyy 'at' HH:mm")</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-ink" asp-action="Index">Back to purchases</a>
+        <button type="button" class="btn btn-ink" id="printPurchase">Print</button>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="panel">
+            <div class="panel-head">
+                <h2 class="panel-title">Items received</h2>
+                <span class="panel-note">@Model.Items.Sum(i => i.Quantity) unit(s)</span>
+            </div>
+            <div class="table-scroll">
+                <table class="ledger-table">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th class="text-end">Qty</th>
+                            <th class="text-end">Unit cost</th>
+                            <th class="text-end">Line total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.Items)
+                        {
+                            <tr>
+                                <td><span class="cell-strong">@item.ProductName</span></td>
+                                <td class="text-end num">@item.Quantity</td>
+                                <td class="text-end num">@item.UnitCost.ToString("N2")</td>
+                                <td class="text-end num">@item.LineTotal.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="purchase-foot">
+                <span class="panel-note">Supplier: @Model.SupplierName</span>
+                <div class="purchase-total">
+                    <span>Total</span>
+                    <span class="num">@Model.TotalAmount.ToString("N2")</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="panel form-summary">
+            <div class="panel-head">
+                <h2 class="panel-title">Purchase details</h2>
+            </div>
+            <div class="panel-body">
+                <p class="summary-line"><span>PO number</span><strong class="num">@Model.PurchaseNumber</strong></p>
+                <p class="summary-line"><span>Supplier</span><strong>@Model.SupplierName</strong></p>
+                <p class="summary-line"><span>Recorded by</span><strong>@(Model.RecordedByName ?? "—")</strong></p>
+                <p class="summary-line"><span>Lines</span><strong class="num">@Model.Items.Count</strong></p>
+                <p class="summary-line"><span>Units</span><strong class="num">@Model.Items.Sum(i => i.Quantity)</strong></p>
+                <p class="summary-line"><span>Total</span><strong class="num">@Model.TotalAmount.ToString("N2")</strong></p>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Notes))
+                {
+                    <div class="mt-3">
+                        <span class="summary-label d-block">Notes</span>
+                        <p class="mb-0">@Model.Notes</p>
+                    </div>
+                }
+
+                <div class="d-grid gap-2 mt-4 no-print">
+                    <a class="btn btn-ink" asp-action="Create">Record another purchase</a>
+                    <a class="btn btn-outline-ink" asp-controller="Products" asp-action="Index">Open products</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById("printPurchase")?.addEventListener("click", function () {
+            window.print();
+        });
+    </script>
+}

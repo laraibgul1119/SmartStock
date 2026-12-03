@@ -1,0 +1,62 @@
+name: Deploy SmartStock to Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  PUBLISH_DIR: ${{ github.workspace }}/publish
+  AZURE_WEBAPP_NAME: ${{ secrets.AZURE_WEBAPP_NAME }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore SmartStock.csproj
+
+      - name: Build
+        run: dotnet build SmartStock.csproj --configuration Release --no-restore
+
+      - name: Publish
+        run: dotnet publish SmartStock.csproj --configuration Release --no-build --output "$PUBLISH_DIR"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smartstock-app
+          path: ${{ env.PUBLISH_DIR }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: smartstock-app
+          path: ${{ env.PUBLISH_DIR }}
+
+      # Configure a federated credential between this GitHub repo and an Azure
+      # app registration, then store the secrets listed in the README (client,
+      # tenant and subscription ids, plus the web app name).
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          package: ${{ env.PUBLISH_DIR }}

@@ -65,6 +65,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
             panelHost.innerHTML = await response.text();
             flashPanel();
+            document.dispatchEvent(new CustomEvent("smartstock:cart-updated"));
         } catch {
             showError("The cart could not be updated. Check your connection and try again.");
         } finally {
