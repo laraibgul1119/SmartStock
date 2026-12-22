@@ -1,0 +1,35 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = $"Error {Model.StatusCode}";
+    var code = Model.StatusCode > 0 ? Model.StatusCode : 404;
+    var message = string.IsNullOrWhiteSpace(Model.Message)
+        ? "The page you requested could not be found."
+        : Model.Message;
+}
+
+<div class="auth-wrap">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6 col-xl-5">
+                <div class="auth-card text-center">
+                    <div class="auth-head">
+                        <span class="brand-mark" aria-hidden="true">S</span>
+                        <p class="eyebrow mb-1">@code</p>
+                        <h1 class="auth-title">We couldn't load that page</h1>
+                        <p class="text-muted small mb-0">@message</p>
+                    </div>
+                    @if (Model.ShowRequestId)
+                    {
+                        <p class="small text-muted px-4 mb-0">
+                            <strong>Request ID:</strong> <code>@Model.RequestId</code>
+                        </p>
+                    }
+                    <div class="d-flex flex-column gap-2 px-4 px-sm-5 pb-4 pt-3">
+                        <a class="btn btn-ink py-2" asp-controller="Home" asp-action="Index">Go to home</a>
+                        <a class="btn btn-outline-ink py-2" href="javascript:history.back()">Go back</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

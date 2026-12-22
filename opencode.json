@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "watermelon": {
+        "type": "remote",
+        "url": "https://mcp.watermelon.sh/mcp"
+      }
+    }
+  }
+}

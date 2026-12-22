@@ -1,8 +1,10 @@
 using Azure.Identity;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SmartStock.Data;
 using SmartStock.Hubs;
+using SmartStock.Middleware;
 using SmartStock.Models;
 using SmartStock.Models.Repositories;
 using SmartStock.Services;
@@ -47,6 +49,10 @@ builder.Services
         options.Password.RequireNonAlphanumeric = false;
         options.Password.RequiredLength = 6;
         options.User.AllowedUserNameCharacters = "@abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_+.";
+
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
     })
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
@@ -59,6 +65,9 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
 });
 
 // Server-side session: holds the cashier's quick-sale cart between requests.
@@ -70,6 +79,30 @@ builder.Services.AddSession(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+});
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+});
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Azure App Service terminates TLS at the front end; clear the known-network
+    // restrictions so the forwarded proto/host headers are honored.
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(30);
+    options.IncludeSubDomains = true;
+    options.Preload = false;
 });
 
 builder.Services.AddHttpContextAccessor();
@@ -84,13 +117,15 @@ builder.Services.AddScoped<IStockNotificationService, StockNotificationService>(
 
 var app = builder.Build();
 
-// Create/upgrade the schema and load roles, demo logins and sample shop data.
+// Create/upgrade the schema and load roles, default accounts and sample shop data.
 using (var scope = app.Services.CreateScope())
 {
     await SeedData.InitializeAsync(scope.ServiceProvider);
 }
 
 // Configure the HTTP request pipeline.
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseMigrationsEndPoint();
@@ -98,11 +133,13 @@ if (app.Environment.IsDevelopment())
 else
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
+app.UseGlobalExceptionHandling();
+app.UseStatusCodePagesWithReExecute("/Home/StatusCodePage", "?code={0}");
 app.UseHttpsRedirection();
+app.UseSecurityHeaders();
 app.UseRouting();
 
 app.UseSession();
@@ -123,3 +160,4 @@ app.MapRazorPages()
 app.MapHub<StockHub>("/hubs/stock");
 
 app.Run();
+

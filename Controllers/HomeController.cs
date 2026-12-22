@@ -68,7 +68,45 @@ namespace SmartStock.Controllers
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {
-            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+            return View(new ErrorViewModel
+            {
+                RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier,
+                StatusCode = 500,
+                Message = "An unexpected error occurred while processing your request."
+            });
+        }
+
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult StatusCodePage(int code)
+        {
+            var message = code switch
+            {
+                400 => "The request could not be understood.",
+                401 => "You need to sign in to continue.",
+                403 => "You do not have permission to access this resource.",
+                404 => "The page you are looking for could not be found.",
+                408 => "The request timed out. Please try again.",
+                429 => "Too many requests. Please wait a moment and try again.",
+                _ => "Something went wrong while handling your request."
+            };
+
+            if (code == 401)
+            {
+                return RedirectToAction("Login", "Account", new { returnUrl = HttpContext.Request.Path });
+            }
+
+            if (code == 403)
+            {
+                return RedirectToAction("AccessDenied", "Account");
+            }
+
+            Response.StatusCode = code;
+            return View("StatusCode", new ErrorViewModel
+            {
+                RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier,
+                StatusCode = code,
+                Message = message
+            });
         }
     }
 }

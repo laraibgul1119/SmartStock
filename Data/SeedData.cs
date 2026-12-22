@@ -5,23 +5,42 @@ using SmartStock.Models;
 namespace SmartStock.Data
 {
     /// <summary>
-    /// Creates the Admin/Cashier roles, the demo accounts, and a realistic
-    /// catalogue with two weeks of sales history so every dashboard has data
-    /// on first run. All steps are idempotent.
+    /// Creates the Admin/Cashier roles, the default accounts, and (optionally) a
+    /// sample catalogue with sales history so the app has data on first run.
+    /// All steps are idempotent.
     /// </summary>
     public static class SeedData
     {
         public static async Task InitializeAsync(IServiceProvider services)
         {
             var db = services.GetRequiredService<ApplicationDbContext>();
+            var config = services.GetRequiredService<IConfiguration>();
+            var env = services.GetRequiredService<IHostEnvironment>();
+            var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("SeedData");
+
             await db.Database.MigrateAsync();
 
             var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
             var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
 
             await EnsureRolesAsync(roleManager);
-            await EnsureUserAsync(userManager, "admin@smartstock.com", "Admin123!", "Ayesha Khan", RoleNames.Admin);
-            await EnsureUserAsync(userManager, "cashier@smartstock.com", "Cashier123!", "Bilal Ahmed", RoleNames.Cashier);
+
+            var adminEmail = config["Seed:AdminEmail"] ?? "admin@smartstock.com";
+            var adminPassword = config["Seed:AdminPassword"] ?? "Admin123!";
+            var adminName = config["Seed:AdminName"] ?? "SmartStock Admin";
+
+            var cashierEmail = config["Seed:CashierEmail"] ?? "cashier@smartstock.com";
+            var cashierPassword = config["Seed:CashierPassword"] ?? "Cashier123!";
+            var cashierName = config["Seed:CashierName"] ?? "Default Cashier";
+
+            await EnsureUserAsync(userManager, adminEmail, adminPassword, adminName, RoleNames.Admin, logger);
+            await EnsureUserAsync(userManager, cashierEmail, cashierPassword, cashierName, RoleNames.Cashier, logger);
+
+            var seedSampleData = config.GetValue("Seed:IncludeSampleData", env.IsDevelopment());
+            if (!seedSampleData)
+            {
+                return;
+            }
 
             if (await db.Products.AnyAsync())
             {
@@ -29,7 +48,7 @@ namespace SmartStock.Data
             }
 
             await SeedCatalogueAsync(db);
-            await SeedSalesHistoryAsync(db, userManager);
+            await SeedSalesHistoryAsync(db, userManager, cashierEmail);
         }
 
         private static async Task EnsureRolesAsync(RoleManager<IdentityRole> roleManager)
@@ -48,11 +67,16 @@ namespace SmartStock.Data
             string email,
             string password,
             string fullName,
-            string role)
+            string role,
+            ILogger logger)
         {
             var existing = await userManager.FindByEmailAsync(email);
             if (existing != null)
             {
+                if (!await userManager.IsInRoleAsync(existing, role))
+                {
+                    await userManager.AddToRoleAsync(existing, role);
+                }
                 return;
             }
 
@@ -68,10 +92,12 @@ namespace SmartStock.Data
             if (!result.Succeeded)
             {
                 var errors = string.Join("; ", result.Errors.Select(e => e.Description));
-                throw new InvalidOperationException($"Could not seed {email}: {errors}");
+                logger.LogError("Could not seed default {Role} account {Email}: {Errors}", role, email, errors);
+                return;
             }
 
             await userManager.AddToRoleAsync(user, role);
+            logger.LogInformation("Seeded default {Role} account {Email}.", role, email);
         }
 
         // ------------------------------------------------------------ catalogue
@@ -166,9 +192,12 @@ namespace SmartStock.Data
 
         // -------------------------------------------------------- sales history
 
-        private static async Task SeedSalesHistoryAsync(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
+        private static async Task SeedSalesHistoryAsync(
+            ApplicationDbContext db,
+            UserManager<ApplicationUser> userManager,
+            string cashierEmail)
         {
-            var cashier = await userManager.FindByEmailAsync("cashier@smartstock.com");
+            var cashier = await userManager.FindByEmailAsync(cashierEmail);
             var products = await db.Products.ToListAsync();
 
             // Deterministic history so the 14-day chart always looks the same on a fresh DB.
@@ -179,11 +208,11 @@ namespace SmartStock.Data
             for (var daysBack = 13; daysBack >= 0; daysBack--)
             {
                 var day = today.AddDays(-daysBack);
-                var salesThatDay = rng.Next(3, 9); // 3–8 sales per day
+                var salesThatDay = rng.Next(3, 9); // 3-8 sales per day
 
                 for (var i = 0; i < salesThatDay; i++)
                 {
-                    var lineCount = rng.Next(1, 4); // 1–3 lines per sale
+                    var lineCount = rng.Next(1, 4); // 1-3 lines per sale
                     var sale = new Sale
                     {
                         InvoiceNumber = $"INV-{day:yyyyMMdd}-{++invoiceSeq:D4}",

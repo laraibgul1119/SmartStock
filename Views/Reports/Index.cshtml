@@ -76,7 +76,9 @@
                 <span class="panel-note">daily</span>
             </div>
             <div class="panel-body">
-                <canvas id="reportRevenueChart" height="250" aria-label="Daily revenue and profit" role="img"></canvas>
+                <div class="chart-box">
+                    <canvas id="reportRevenueChart" aria-label="Daily revenue and profit" role="img"></canvas>
+                </div>
             </div>
         </div>
     </div>
@@ -89,7 +91,9 @@
             <div class="panel-body">
                 @if (Model.CategorySales.Any())
                 {
-                    <canvas id="reportCategoryChart" height="250" aria-label="Revenue by category" role="img"></canvas>
+                    <div class="chart-box">
+                        <canvas id="reportCategoryChart" aria-label="Revenue by category" role="img"></canvas>
+                    </div>
                 }
                 else
                 {
@@ -102,7 +106,7 @@
 
 <div class="row g-3">
     <div class="col-lg-7">
-        <div class="panel">
+        <div class="panel h-auto">
             <div class="panel-head">
                 <h2 class="panel-title">Top products</h2>
                 <span class="panel-note">by revenue</span>
@@ -141,7 +145,7 @@
     </div>
 
     <div class="col-lg-5">
-        <div class="panel mb-3">
+        <div class="panel h-auto mb-3">
             <div class="panel-head">
                 <h2 class="panel-title">Payment mix</h2>
                 <span class="panel-note">invoices</span>
@@ -176,7 +180,7 @@
             }
         </div>
 
-        <div class="panel">
+        <div class="panel h-auto">
             <div class="panel-head">
                 <h2 class="panel-title">Low stock now</h2>
                 <span class="panel-note">all time</span>
@@ -319,3 +323,4 @@
         })();
     </script>
 }
+

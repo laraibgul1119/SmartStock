@@ -6,35 +6,49 @@ Bootstrap 5 and Chart.js.
 
 ## What the app does
 
-SmartStock covers the full shop loop — from buying stock to handing over an invoice:
+SmartStock covers the full shop loop - from buying stock to handing over an invoice:
 
 - Identity login/registration with **Admin (shop owner)** and **Cashier** roles
 - Role-based dashboards with live KPIs and Chart.js charts
-- Seeded catalogue (categories, suppliers, products) and two weeks of sales history
-- **Product management** — add, edit and delete products with SKU, pricing, stock and reorder levels
+- Seeded roles/default accounts and optional sample catalogue/sales history
+- **Product management** - add, edit and delete products with SKU, pricing, stock and reorder levels
 - **Category and supplier CRUD**, with guards that protect products already in use
-- **Purchase recording** — receive stock from a supplier, update landed cost and raise quantities automatically
-- **Invoices** — timestamped invoice numbers, printable invoice/receipt pages, sale history and search
+- **Purchase recording** - receive stock from a supplier, update landed cost and raise quantities automatically
+- **Invoices** - timestamped invoice numbers, printable invoice/receipt pages, sale history and search
 - Low-stock / out-of-stock detection with reorder levels
-- **Business reports** — revenue, profit, top products, category mix, payment mix and CSV exports
-- **User administration** — create cashier or shop-owner accounts
+- **Business reports** - revenue, profit, top products, category mix, payment mix and CSV exports
+- **User administration** - create cashier or shop-owner accounts
 - **Generic repository** (`IRepository<T>` / `Repository<T>`)
 - **View components** for the stock-alert bell and the cashier cart
 - **Server-side sessions** for the cashier quick-sale cart
 - **SignalR** push notifications for live stock alerts
 - **In-memory caching** for dashboard aggregates, stock alerts and catalogue options, with automatic invalidation after every save
-- **Azure-ready deployment** — App Service, Azure SQL and Key Vault (managed identity) provisioned with Bicep, plus a GitHub Actions deploy workflow
+- **Production middleware** - forwarded headers, global exception handling, status-code pages, and security headers
+- **Azure-ready deployment** - App Service, Azure SQL and Key Vault (managed identity) provisioned with Bicep, plus a GitHub Actions deploy workflow
 - Cashier quick sale with discount, tax, cash tendered, change, stock decrement and printed receipt
 
-## Demo accounts
+## Default accounts
 
-| Role | Email | Password |
+SmartStock seeds default Admin and Cashier accounts on startup (idempotent), so a fresh deployment always has an owner login. The credentials are configured in the `Seed` section of configuration (or environment variables / Key Vault-backed configuration in production).
+
+| Role | Default email (local/dev config) | Default password (local/dev config) |
 | --- | --- | --- |
 | Shop owner | `admin@smartstock.com` | `Admin123!` |
 | Cashier | `cashier@smartstock.com` | `Cashier123!` |
 
+For production, override these values before first deployment:
+
+```powershell
+dotnet user-secrets set "Seed:AdminEmail" "owner@yourshop.com"
+dotnet user-secrets set "Seed:AdminPassword" "<strong-password>"
+dotnet user-secrets set "Seed:CashierEmail" "cashier@yourshop.com"
+dotnet user-secrets set "Seed:CashierPassword" "<strong-password>"
+dotnet user-secrets set "Seed:IncludeSampleData" "false"
+```
+
 The database is created and seeded automatically on first run (LocalDB by default).
 New migrations are applied on startup, so an existing database is upgraded in place.
+Sample catalogue/sales seed data is enabled in development and disabled by default in production config.
 
 ## Run
 
@@ -102,6 +116,9 @@ example **Website Contributor** on the resource group or web app).
 | Setting | Purpose |
 | --- | --- |
 | `Azure__KeyVaultUri` | Key Vault URI; set automatically by Bicep |
+| `Seed__AdminEmail` / `Seed__AdminPassword` | default shop-owner account seeded on startup (override for production) |
+| `Seed__CashierEmail` / `Seed__CashierPassword` | default cashier account seeded on startup (override for production) |
+| `Seed__IncludeSampleData` | seed demo catalogue/sales history (`false` recommended for production) |
 | `Caching__Enabled` | master switch for the in-memory cache |
 | `Caching__DashboardTtlSeconds` | dashboard cache lifetime |
 | `Caching__StockTtlSeconds` | stock-alert cache lifetime |
@@ -148,7 +165,7 @@ Models/Repositories/
 Data/
   ApplicationDbContext.cs   EF Core model + relationships
   CacheInvalidationInterceptor.cs  flushes the in-memory cache after every save
-  SeedData.cs               roles, demo users, catalogue and sales history
+  SeedData.cs               roles, default users, optional catalogue and sales history
 
 Services/
   CartService.cs            session-backed quick-sale cart (JSON in ISession)
@@ -161,6 +178,10 @@ Services/
 
 Hubs/
   StockHub.cs               authenticated SignalR hub at /hubs/stock
+
+Middleware/
+  GlobalExceptionMiddleware.cs    logs unhandled errors; JSON for AJAX/API-style requests
+  SecurityHeadersMiddleware.cs    baseline security headers (CSP, nosniff, frame deny, etc.)
 
 ViewComponents/
   StockAlertBellViewComponent.cs   notification bell in the dashboard top bar
@@ -192,6 +213,17 @@ cart and checkout flow all resolve their data through it.
 `CartService` stores the cashier's cart as JSON under `SmartStock.QuickSale.Cart`.
 The cart survives navigation, is isolated per browser session and is cleared on
 checkout, sign-out or session expiry.
+
+### Middleware & production hardening
+
+The request pipeline is configured for production use:
+
+- `UseForwardedHeaders()` honors Azure/App Service forwarded proto headers.
+- `UseExceptionHandler("/Home/Error")` + `UseHsts()` in non-development.
+- `UseGlobalExceptionHandling()` logs unhandled exceptions and returns JSON for AJAX/JSON requests.
+- `UseStatusCodePagesWithReExecute("/Home/StatusCode", "?code={0}")` provides friendly 404/other status pages.
+- `UseHttpsRedirection()` and `UseSecurityHeaders()` enforce HTTPS and baseline response headers.
+- Auth/session/antiforgery cookies are HttpOnly with secure policy; same-site is Lax for auth/session and Strict for antiforgery.
 
 ### In-memory caching
 
